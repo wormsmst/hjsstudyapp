@@ -67,6 +67,9 @@ object RecallStore {
                 RecallBook()
             }
         }
+        if (book.items !is java.util.concurrent.ConcurrentHashMap) {
+            book.items = java.util.concurrent.ConcurrentHashMap(book.items)
+        }
         cached = book
         return book
     }
@@ -86,8 +89,8 @@ object RecallStore {
         return if (item.recallCount > 0) item.recallCount else item.reps + item.lapses
     }
 
-    fun allRecallCounts(context: Context): Map<String, Int> {
-        return read(context).items.mapValues { (_, item) ->
+    fun allRecallCounts(context: Context): Map<String, Int> = ProgressGate.run {
+        read(context).items.mapValues { (_, item) ->
             if (item.recallCount > 0) item.recallCount else item.reps + item.lapses
         }
     }
@@ -97,6 +100,20 @@ object RecallStore {
 
     fun lastWeakAt(context: Context, cardId: String): Long =
         read(context).items[cardId]?.lastWeakAt ?: 0L
+
+    fun seenAgoLabel(context: Context, cardId: String, everRecalled: Boolean = false): String {
+        val item = read(context).items[cardId]
+        val fresh = item == null || (countOf(item) <= 0 && item.lastGradeAt <= 0L)
+        if (fresh && !everRecalled) return "신규"
+        val at = item?.lastGradeAt ?: 0L
+        if (at <= 0L) return "복습"
+        val days = calendarDaysBetween(at, System.currentTimeMillis())
+        return when {
+            days <= 0 -> "오늘"
+            days == 1 -> "어제"
+            else -> "${days}일 전"
+        }
+    }
 
     fun weakAgoLabel(context: Context, cardId: String): String {
         val at = lastWeakAt(context, cardId)
@@ -567,7 +584,7 @@ object RecallStore {
         }
     }
 
-    fun overlayMarks(context: Context, marks: List<TodayRecallMark>) {
+    fun overlayMarks(context: Context, marks: List<TodayRecallMark>) = ProgressGate.run {
         if (marks.isEmpty()) return
         val book = read(context)
         var changed = false
@@ -697,7 +714,7 @@ object RecallStore {
             .filter { it.lastGradeAt <= it.lastWeakAt }
             .sortedByDescending { it.lapses }
             .mapNotNull { item ->
-                val days = calendarDaysBetween(item.lastWeakAt, now)
+                val days = studyDaysBetween(item.lastWeakAt, now)
                 val label = curveLabel(days) ?: return@mapNotNull null
                 val card = byId[item.cardId] ?: return@mapNotNull null
                 if (CardStore.getMemoryLevel(context, card.subject, card.topicTitle) >= 4) {
@@ -725,9 +742,29 @@ object RecallStore {
         return ((b.timeInMillis - a.timeInMillis) / TimeUnit.DAYS.toMillis(1)).toInt()
     }
 
+    /** 공부일(새벽 4시) 기준. 어제 학습은 오늘 퀘스트로 다시 넣지 않는다. */
+    private fun studyDaysBetween(from: Long, to: Long): Int {
+        val a = TodayTtsStore.dayKey(from)
+        val b = TodayTtsStore.dayKey(to)
+        if (a.isBlank() || b.isBlank()) return 0
+        fun at(key: String): Long? {
+            val p = TodayTtsStore.canonKey(key).split("-")
+            if (p.size < 3) return null
+            val y = p[0].toIntOrNull() ?: return null
+            val m = p[1].toIntOrNull() ?: return null
+            val d = p[2].toIntOrNull() ?: return null
+            val c = java.util.Calendar.getInstance()
+            c.clear()
+            c.set(y, m - 1, d, 0, 0, 0)
+            return c.timeInMillis
+        }
+        val start = at(a) ?: return 0
+        val end = at(b) ?: return 0
+        return ((end - start) / TimeUnit.DAYS.toMillis(1)).toInt()
+    }
+
     private fun curveLabel(days: Int): String? = when {
-        days < 1 -> null
-        days <= 1 -> "어제 미흡"
+        days < 2 -> null
         days <= 4 -> "3일 전 미흡"
         days <= 10 -> "일주일 전 미흡"
         days <= 20 -> "2주 전 미흡"

@@ -4,7 +4,6 @@ import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
-import java.util.Calendar
 
 data class WrongEntry(
     val id: String,
@@ -133,8 +132,8 @@ object WrongNoteStore {
     }
 
     fun today(context: Context): List<WrongEntry> {
-        val start = startOfToday()
-        return all(context).filter { it.lastWrongAt >= start }
+        val today = TodayTtsStore.todayKey()
+        return all(context).filter { TodayTtsStore.dayKey(it.lastWrongAt) == today }
     }
 
     fun recordWrong(
@@ -244,12 +243,4 @@ object WrongNoteStore {
         )
     }
 
-    private fun startOfToday(): Long {
-        val c = Calendar.getInstance()
-        c.set(Calendar.HOUR_OF_DAY, 0)
-        c.set(Calendar.MINUTE, 0)
-        c.set(Calendar.SECOND, 0)
-        c.set(Calendar.MILLISECOND, 0)
-        return c.timeInMillis
-    }
 }

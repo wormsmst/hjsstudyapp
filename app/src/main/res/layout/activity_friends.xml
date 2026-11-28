@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_screen"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="친구"
+            android:textColor="@color/text_main"
+            android:textSize="22sp"
+            android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/tvFriendLogin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Google로 로그인한 뒤에 친구를 추가할 수 있어요."
+            android:textColor="@color/text_sub"
+            android:textSize="14sp"
+            android:visibility="gone"/>
+
+        <LinearLayout
+            android:id="@+id/layoutFriendBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="내 코드"
+                android:textColor="@color/text_sub"
+                android:textSize="13sp"/>
+
+            <TextView
+                android:id="@+id/tvFriendCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/text_main"
+                android:textSize="28sp"
+                android:textStyle="bold"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="코드를 누르면 복사돼요. 상대가 이 코드를 넣고, 내가 수락해야 숫자가 보여요. 친구는 3명까지입니다."
+                android:textColor="@color/text_sub"
+                android:textSize="13sp"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="내 이름"
+                android:textColor="@color/text_sub"
+                android:textSize="13sp"/>
+
+            <EditText
+                android:id="@+id/etFriendName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="친구에게 보일 이름"
+                android:inputType="text"
+                android:maxLength="8"
+                android:textColor="@color/text_main"
+                android:textSize="16sp"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFriendName"
+                style="@style/Widget.AdminMemo.Button.Outlined.Row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="이름 저장"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="친구 코드"
+                android:textColor="@color/text_sub"
+                android:textSize="13sp"/>
+
+            <EditText
+                android:id="@+id/etFriendCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="6자리"
+                android:inputType="textCapCharacters"
+                android:maxLength="6"
+                android:textColor="@color/text_main"
+                android:textSize="18sp"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFriendRequest"
+                style="@style/Widget.AdminMemo.Button.Row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="친구 요청"/>
+
+            <TextView
+                android:id="@+id/tvFriendIncomingTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="받은 요청"
+                android:textColor="@color/text_main"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:visibility="gone"/>
+
+            <LinearLayout
+                android:id="@+id/layoutFriendIncoming"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"/>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="내 친구"
+                android:textColor="@color/text_main"
+                android:textSize="16sp"
+                android:textStyle="bold"/>
+
+            <TextView
+                android:id="@+id/tvFriendEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="아직 없어요"
+                android:textColor="@color/text_sub"
+                android:textSize="14sp"/>
+
+            <LinearLayout
+                android:id="@+id/layoutFriendList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

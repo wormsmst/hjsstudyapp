@@ -20,7 +20,6 @@ class OutlineTreeView @JvmOverloads constructor(
     private var sideways = false
     private val d = resources.displayMetrics.density
     private val gap = 15 * d
-    private val gapMulti = 30 * d
     private val stem = 52 * d
     private val padH = 12 * d
     private val padV = 10 * d
@@ -133,14 +132,11 @@ class OutlineTreeView @JvmOverloads constructor(
         }
     }
 
-    private fun vGap(a: Laid, b: Laid): Float =
-        if (a.lines.size >= 2 || b.lines.size >= 2) gapMulti else gap
-
     private fun stackKidsH(kids: List<Laid>): Float {
         if (kids.isEmpty()) return 0f
         var h = kids[0].subH
         for (i in 1 until kids.size) {
-            h += vGap(kids[i - 1], kids[i]) + kids[i].subH
+            h += gap + kids[i].subH
         }
         return h
     }
@@ -171,15 +167,14 @@ class OutlineTreeView @JvmOverloads constructor(
     private fun place(node: Laid, left: Float, top: Float) {
         if (sideways) {
             node.x = left
-            node.y = top
+            node.y = top + (node.subH - node.boxH) / 2f
             if (node.kids.isEmpty()) return
-            val first = node.kids.first()
-            var y = top + (node.boxH - first.boxH) / 2f
+            var y = top
             val x = left + node.boxW + stem
             node.kids.forEachIndexed { i, kid ->
                 place(kid, x, y)
                 if (i < node.kids.lastIndex) {
-                    y += kid.subH + vGap(kid, node.kids[i + 1])
+                    y += kid.subH + gap
                 }
             }
             return

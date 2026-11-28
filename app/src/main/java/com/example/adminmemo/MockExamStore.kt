@@ -94,7 +94,14 @@ object MockExamStore {
         val edited = readEdited(context)
         return (loadBase(context) + readUser(context))
             .filter { it.id !in deleted }
-            .map { edited[it.id] ?: it }
+            .map { base ->
+                val over = edited[base.id] ?: return@map base
+                if (over.themeList().isEmpty() && base.themeList().isNotEmpty()) {
+                    over.copy(themes = base.themeList())
+                } else {
+                    over
+                }
+            }
             .map { item ->
                 val subject = canonicalizeSubject(item.subject)
                 if (item.subject == subject) item else item.copy(subject = subject)

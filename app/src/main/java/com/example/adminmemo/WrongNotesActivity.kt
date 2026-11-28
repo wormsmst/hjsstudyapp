@@ -133,7 +133,7 @@ class WrongNotesActivity : BaseActivity() {
             append(item.question.trim())
             if (item.explanation.isNotBlank()) {
                 append("\n\n—— 해답 ——\n")
-                append(item.explanation.trim())
+                append(item.answerWithThemes())
             }
         }
         AlertDialog.Builder(this)
@@ -160,7 +160,7 @@ class WrongNotesActivity : BaseActivity() {
         val list = currentList()
         val cardSubjects = list.filter { it.kind == "card" }.map { canonicalizeSubject(it.subject) }.distinct()
         if (cardSubjects.isEmpty()) {
-            Toast.makeText(this, "퀴즈로 복습할 카드 오답이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "인출로 복습할 카드 오답이 없어요", Toast.LENGTH_SHORT).show()
             return
         }
         val subject = if (cardSubjects.size == 1) cardSubjects.first() else ALL_SUBJECTS_KEY

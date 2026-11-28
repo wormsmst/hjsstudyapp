@@ -33,7 +33,7 @@ class ProgressActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (FirebaseSyncManager.isSignedIn() && !FirebaseSyncManager.progressIsFresh()) {
+        if (FirebaseSyncManager.isSignedIn()) {
             FirebaseSyncManager.syncProgressNow(this) { _, _ ->
                 runOnUiThread { bind() }
             }

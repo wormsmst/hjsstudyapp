@@ -122,13 +122,20 @@ open class BaseActivity : AppCompatActivity() {
         geminiPanel?.requestFocus()
     }
 
-    fun swallowBackBriefly() {
-        eatBackUntil = SystemClock.uptimeMillis() + 1200L
+    fun swallowBackBriefly(ms: Long = 1200L) {
+        eatBackUntil = SystemClock.uptimeMillis() + ms
     }
+
+    /** 모의고사처럼 만지지 않아도 화면을 켜 둘 때 true. */
+    protected open val holdScreenOn: Boolean = false
 
     /** 앱이 앞에 있는 동안 설정한 분만큼 화면을 켠다. 0분이면 휴대폰 절전을 따른다. 만지면 다시 센다. */
     protected fun bumpKeepScreen() {
         keepScreenHandler.removeCallbacks(releaseKeepScreen)
+        if (holdScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            return
+        }
         val ms = AppPrefs.getKeepScreenMs(this)
         if (ms <= 0L) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

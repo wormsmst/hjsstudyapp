@@ -23,9 +23,13 @@ object AppPrefs {
     private const val KEY_SHOW_ACHIEVE = "show_achieve_pct"
     private const val KEY_SHOW_STABLE = "show_stable_pct"
     private const val KEY_KEEP_SCREEN_MIN = "keep_screen_minutes"
+    private const val KEY_MISS_PEEK_SEC = "miss_peek_cooldown_sec"
     private const val KEY_HOME_TILE_ORDER = "home_tile_order_"
     const val KEEP_SCREEN_MIN_DEFAULT = 15
     const val KEEP_SCREEN_MIN_MAX = 60
+    const val MISS_PEEK_SEC_DEFAULT = 8
+    const val MISS_PEEK_SEC_MIN = 1
+    const val MISS_PEEK_SEC_MAX = 10
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -268,6 +272,17 @@ object AppPrefs {
 
     fun getKeepScreenMs(context: Context): Long =
         getKeepScreenMinutes(context) * 60_000L
+
+    /** 빠진 항목을 보고 손을 뗀 뒤, 다시 열리기까지 걸리는 초. */
+    fun getMissPeekCooldownSec(context: Context): Int =
+        prefs(context).getInt(KEY_MISS_PEEK_SEC, MISS_PEEK_SEC_DEFAULT)
+            .coerceIn(MISS_PEEK_SEC_MIN, MISS_PEEK_SEC_MAX)
+
+    fun setMissPeekCooldownSec(context: Context, seconds: Int) {
+        prefs(context).edit()
+            .putInt(KEY_MISS_PEEK_SEC, seconds.coerceIn(MISS_PEEK_SEC_MIN, MISS_PEEK_SEC_MAX))
+            .apply()
+    }
 
     fun coachSeen(context: Context, key: String): Boolean =
         prefs(context).getBoolean("coach_seen_$key", false)

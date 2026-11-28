@@ -9,6 +9,7 @@ object StoreCaches {
         CardStore.invalidateMemoryCache()
         SkillPulseStore.invalidateCache()
         StudyWeekStore.invalidateCache()
+        MockExamRepository.invalidateCache()
     }
 
     fun invalidateCards() {

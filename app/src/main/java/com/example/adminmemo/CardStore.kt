@@ -379,8 +379,8 @@ object CardStore {
         ).distinct()
     }
 
-    private fun readMemoryLevels(context: Context): MutableMap<String, Int> {
-        memoryCache?.let { return it }
+    private fun readMemoryLevels(context: Context): MutableMap<String, Int> = ProgressGate.run {
+        memoryCache?.let { return@run it }
         val f = memoryFile(context)
         val map = if (!f.exists()) {
             mutableMapOf<String, Int>()
@@ -393,12 +393,13 @@ object CardStore {
                 mutableMapOf<String, Int>()
             }
         }
-        memoryCache = map
-        return map
+        val safe = java.util.concurrent.ConcurrentHashMap(map)
+        memoryCache = safe
+        return@run safe
     }
 
-    private fun writeMemoryLevels(context: Context, map: Map<String, Int>) {
-        memoryCache = map.toMutableMap()
+    private fun writeMemoryLevels(context: Context, map: Map<String, Int>) = ProgressGate.run {
+        memoryCache = java.util.concurrent.ConcurrentHashMap(map)
         memoryFile(context).writeText(gson.toJson(map), Charsets.UTF_8)
         AppPrefs.setLocalSyncTimestamp(context, System.currentTimeMillis())
         FirebaseSyncManager.notifyProgressChanged(context)

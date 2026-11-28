@@ -6,4 +6,5 @@
     <dimen name="subject_tile_min">224dp</dimen>
     <dimen name="recall_pick_tile_min">224dp</dimen>
     <dimen name="home_tile_icon_text_gap">4dp</dimen>
+    <dimen name="home_tab_pill_min">120dp</dimen>
 </resources>

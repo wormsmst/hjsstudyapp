@@ -73,12 +73,24 @@ object OutlineFadeSessionStore {
         val pick = when {
             a == null -> b
             b == null -> a
-            a.updatedAt != b.updatedAt -> if (a.updatedAt >= b.updatedAt) a else b
-            a.finished != b.finished -> if (a.finished) a else b
-            a.index != b.index -> if (a.index >= b.index) a else b
-            else -> a
+            a.finished && b.finished -> if (a.updatedAt >= b.updatedAt) a else b
+            a.finished != b.finished -> {
+                val live = if (a.finished) b else a
+                val done = if (a.finished) a else b
+                if (live.updatedAt >= done.updatedAt) live else done
+            }
+            fadeProgress(a) != fadeProgress(b) ->
+                if (fadeProgress(a) >= fadeProgress(b)) a else b
+            a.updatedAt >= b.updatedAt -> a
+            else -> b
         }
         return if (pick == null) "" else gson.toJson(pick)
+    }
+
+    private fun fadeProgress(snap: OutlineFadeSnap): Int {
+        val lvl = snap.throughLevel + 2
+        val write = if (snap.writeMode) 1 else 0
+        return snap.index.coerceAtLeast(0) * 100 + lvl * 2 + write
     }
 
     fun isHollowJson(json: String): Boolean {

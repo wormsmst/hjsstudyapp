@@ -81,17 +81,17 @@ fun showGeminiAskDialog(activity: Activity, selectedText: String, contextText: S
     (activity as? BaseActivity)?.openGeminiPanel(selectedText, contextText)
 }
 
-/** 선택한 문장 주변만 보내서 응답을 빠르게 한다. */
+/** 선택한 문장과 앞뒤 목차·설명을 함께 보내 답을 자세히 적게 한다. */
 internal fun clipStudyContext(full: String, selected: String): String {
     val focus = selected.trim()
     if (full.isBlank()) return "[질문 구간]: $focus"
     val idx = full.indexOf(focus)
     val window = if (idx >= 0) {
-        val start = (idx - 280).coerceAtLeast(0)
-        val end = (idx + focus.length + 520).coerceAtMost(full.length)
+        val start = (idx - 900).coerceAtLeast(0)
+        val end = (idx + focus.length + 1600).coerceAtMost(full.length)
         full.substring(start, end)
     } else {
-        full.take(900)
+        full.take(2800)
     }
     return "$window\n\n[질문 구간]: $focus"
 }

@@ -6,11 +6,14 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.CheckBox
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import java.util.Calendar
@@ -19,11 +22,16 @@ class QuestActivity : BaseActivity() {
 
     private var year = 0
     private var month1 = 0
+    private var awaitFreshTouch = false
+    private var ignoreHomeUntil = 0L
+    private val eatReturnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = Unit
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_quest)
-        bindLandscapeSplit(R.id.layoutQuestSplit, stackPortrait = true)
+        bindQuestSplit()
         bindCoach(R.id.tvQuestCoach, "quest", CoachHints.QUEST)
         val cal = Calendar.getInstance()
         year = cal.get(Calendar.YEAR)
@@ -44,7 +52,11 @@ class QuestActivity : BaseActivity() {
             }
             bindAll()
         }
+        onBackPressedDispatcher.addCallback(this, eatReturnBack)
         findViewById<View>(R.id.btnQuestHome).setOnClickListener {
+            if (awaitFreshTouch || android.os.SystemClock.uptimeMillis() < ignoreHomeUntil) {
+                return@setOnClickListener
+            }
             startActivity(
                 Intent(this, HomeActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -65,8 +77,25 @@ class QuestActivity : BaseActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        bindLandscapeSplit(R.id.layoutQuestSplit, stackPortrait = true)
+        bindQuestSplit()
         findViewById<View>(R.id.layoutQuestRight).post { bindCalendar() }
+    }
+
+    private fun bindQuestSplit() {
+        bindLandscapeSplit(R.id.layoutQuestSplit)
+        if (isLandscape()) return
+        val left = findViewById<View>(R.id.layoutQuestLeft)
+        val right = findViewById<View>(R.id.layoutQuestRight)
+        val lpL = left.layoutParams as LinearLayout.LayoutParams
+        lpL.width = LinearLayout.LayoutParams.MATCH_PARENT
+        lpL.height = 0
+        lpL.weight = 1f
+        left.layoutParams = lpL
+        val lpR = right.layoutParams as LinearLayout.LayoutParams
+        lpR.width = LinearLayout.LayoutParams.MATCH_PARENT
+        lpR.height = LinearLayout.LayoutParams.WRAP_CONTENT
+        lpR.weight = 0f
+        right.layoutParams = lpR
     }
 
     override fun onStart() {
@@ -75,13 +104,49 @@ class QuestActivity : BaseActivity() {
         bindAll()
     }
 
+    override fun onPause() {
+        awaitFreshTouch = true
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
-        if (FirebaseSyncManager.isSignedIn() && !FirebaseSyncManager.progressIsFresh()) {
+        holdReturnInput()
+        if (FirebaseSyncManager.isSignedIn()) {
             FirebaseSyncManager.syncProgressNow(this) { _, _ ->
-                runOnUiThread { bindAll() }
+                runOnUiThread {
+                    if (isDestroyed || isFinishing) return@runOnUiThread
+                    bindAll()
+                }
             }
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        val block = awaitFreshTouch
+        val handled = super.dispatchTouchEvent(ev)
+        if (block &&
+            (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL)
+        ) {
+            awaitFreshTouch = false
+        }
+        return handled
+    }
+
+    /** 인출에서 돌아오는 터치·뒤로가기가 메인을 열지 않게 잠깐 막는다. */
+    private fun holdReturnInput() {
+        awaitFreshTouch = true
+        ignoreHomeUntil = android.os.SystemClock.uptimeMillis() + 2000L
+        eatReturnBack.isEnabled = true
+        swallowBackBriefly(2000L)
+        window.decorView.removeCallbacks(releaseReturnBack)
+        window.decorView.postDelayed(releaseReturnBack, 2000L)
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+    }
+
+    private val releaseReturnBack = Runnable {
+        if (!isDestroyed) eatReturnBack.isEnabled = false
     }
 
     private fun bindAll() {
@@ -143,7 +208,7 @@ class QuestActivity : BaseActivity() {
 
     private fun bindUnseen() {
         val n = RecallStore.unseenThisMonth(this).size
-        findViewById<TextView>(R.id.tvQuestUnseenTitle).text = "이번달 미인출 ${n}개"
+        findViewById<TextView>(R.id.tvQuestUnseenTitle).text = "이번 달 미인출 ${n}개"
         findViewById<View>(R.id.btnQuestUnseen).visibility = if (n == 0) View.GONE else View.VISIBLE
     }
 
@@ -224,13 +289,9 @@ class QuestActivity : BaseActivity() {
         cb.scaleY = 1.35f
         cb.text = ""
         cb.isChecked = q.done
-        cb.isEnabled = editable
-        if (editable) {
-            cb.setOnClickListener {
-                DailyQuestStore.setDone(this, q.id, cb.isChecked)
-                bindAll()
-            }
-        }
+        cb.isEnabled = false
+        cb.isClickable = false
+        cb.isFocusable = false
         row.addView(cb)
         val title = TextView(this)
         val titleLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)

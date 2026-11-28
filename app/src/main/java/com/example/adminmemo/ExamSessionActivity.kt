@@ -1,6 +1,7 @@
 package com.example.adminmemo
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.CountDownTimer
@@ -14,8 +15,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -28,6 +27,7 @@ import java.util.Locale
 class ExamSessionActivity : BaseActivity() {
 
     override val showGeminiFab = true
+    override val holdScreenOn: Boolean get() = !submitted
 
     companion object {
         const val QUESTION_COUNT = 4
@@ -93,7 +93,7 @@ class ExamSessionActivity : BaseActivity() {
         val notice = built.second
 
         if (items.isEmpty()) {
-            Toast.makeText(this, "출제할 문제가 없어요. 설정에서 본문·사례를 추가해주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "출제할 문제가 없어요. 학습내용관리에서 본문·사례를 추가해주세요.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -119,6 +119,13 @@ class ExamSessionActivity : BaseActivity() {
             if (!submitted) submitExam() else finish()
         }
         confirmLeaveOnBack("모의고사를 나갈까요? 제출하지 않으면 답안이 저장되지 않아요.") { !submitted }
+        bumpKeepScreen()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        bindLandscapeSplit(R.id.layoutExamSplit)
+        bindCoach(R.id.tvExamCoach, "exam", CoachHints.EXAM)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -172,21 +179,11 @@ class ExamSessionActivity : BaseActivity() {
             }
         }
 
-        val pool = CardStore.getAllCards(this)
-            .filter {
-                it.type == "concept" &&
-                    canonicalizeSubject(it.subject) == want &&
-                    it.back.isNotBlank()
-            }
-            .toMutableList()
-
-        while (list.size < count && pool.isNotEmpty()) {
-            val idx = weightedRandomIndex(this, pool)
-            val card = pool.removeAt(idx)
+        for (card in pickShorts(want, count - list.size)) {
             list.add(
                 ExamItem(
                     Kind.SHORT,
-                    "「${cleanTitle(card.topicTitle)}」에 대하여 설명하시오.",
+                    "「${cleanTitle(card.topicTitle.ifBlank { card.title })}」에 대하여 설명하시오.",
                     card.back,
                     card,
                     null,
@@ -195,6 +192,82 @@ class ExamSessionActivity : BaseActivity() {
             )
         }
         return list to notice
+    }
+
+    private data class ShortTopic(val card: Card, val key: String, val unseen: Boolean)
+
+    /** 주제(topicTitle)당 한 문제. 지난 2회 주제는 피하고, 안 본 주제는 최대 1개. */
+    private fun pickShorts(subject: String, slots: Int): List<Card> {
+        if (slots <= 0) return emptyList()
+        val ever = StudyWeekStore.everRecalledIds(this)
+        val grouped = CardStore.getAllCards(this)
+            .filter {
+                it.type == "concept" &&
+                    canonicalizeSubject(it.subject) == subject &&
+                    it.back.isNotBlank()
+            }
+            .groupBy { examTopicKey(it) }
+            .filterKeys { it.isNotBlank() }
+        if (grouped.isEmpty()) return emptyList()
+        val topics = grouped.map { (key, cards) ->
+            val card = cards.maxByOrNull { it.back.length } ?: cards.first()
+            val unseen = cards.all { RecallStore.seenAgoLabel(this, it.id, it.id in ever) == "신규" }
+            ShortTopic(card, key, unseen)
+        }
+        val sessions = MockExamRepository.recentShortSessions(this, subject)
+        val newer = sessions.lastOrNull().orEmpty()
+        val older = if (sessions.size >= 2) sessions.first() else emptySet()
+        fun open(blocked: Set<String>) = topics.filter { it.key !in blocked }
+        var pool = open(older + newer)
+        if (pool.size < slots) pool = open(newer)
+        if (pool.size < slots) pool = topics
+        val seen = pool.filter { !it.unseen }.toMutableList()
+        val unseen = pool.filter { it.unseen }.toMutableList()
+        val picked = mutableListOf<ShortTopic>()
+        var unseenUsed = 0
+        while (picked.size < slots && (seen.isNotEmpty() || unseen.isNotEmpty())) {
+            val choices = when {
+                seen.isEmpty() -> unseen
+                unseenUsed < 1 && unseen.isNotEmpty() -> seen + unseen
+                else -> seen
+            }
+            val choice = choices[weightedShortIndex(choices)]
+            if (choice.unseen) {
+                unseen.remove(choice)
+                unseenUsed++
+            } else {
+                seen.remove(choice)
+            }
+            picked.add(choice)
+        }
+        MockExamRepository.noteShortSession(this, subject, picked.map { it.key })
+        return picked.map { it.card }
+    }
+
+    private fun examTopicKey(card: Card): String =
+        card.topicTitle.trim().ifBlank { card.title.trim() }
+
+    private fun shortWeight(topic: ShortTopic): Int {
+        if (topic.unseen) return 2
+        val topicName = topic.card.topicTitle.ifBlank { topic.key }
+        return when (CardStore.getMemoryLevel(this, topic.card.subject, topicName)) {
+            1, 2 -> 5
+            3 -> 3
+            else -> 1
+        }
+    }
+
+    private fun weightedShortIndex(topics: List<ShortTopic>): Int {
+        if (topics.isEmpty()) return -1
+        val weights = topics.map { shortWeight(it) }
+        val total = weights.sum()
+        if (total <= 0) return topics.indices.random()
+        var r = (0 until total).random()
+        for (i in topics.indices) {
+            r -= weights[i]
+            if (r < 0) return i
+        }
+        return topics.lastIndex
     }
 
     private fun buildQuestions() {
@@ -299,24 +372,13 @@ class ExamSessionActivity : BaseActivity() {
         timer?.cancel()
         StudyTimerPulse.stop(tvTimer)
         tvSubtitle.text = "제출 완료 — 각 문제의 '해답 보기'로 확인해보세요"
+        bumpKeepScreen()
 
-        val dateLabel = SimpleDateFormat("MM/dd HH:mm", Locale.getDefault()).format(Date())
-        var savedAny = false
         weakBoxes.clear()
 
         items.forEachIndexed { i, item ->
             val et = inputs[i]
             et.isEnabled = false
-
-            // 약술로 적은 내용은 그 주제의 메모에 시각과 함께 보관
-            val typed = et.text.toString().trim()
-            val card = item.card
-            if (typed.isNotEmpty() && card != null) {
-                val existing = CardStore.getMemo(this, card.id)
-                val addition = "[실전연습 $dateLabel]\n$typed"
-                CardStore.setMemo(this, card.id, if (existing.isBlank()) addition else "$existing\n\n$addition")
-                savedAny = true
-            }
 
             val tvAnswer = answerViews[i]
             val btnReveal = Button(this)
@@ -332,7 +394,8 @@ class ExamSessionActivity : BaseActivity() {
                     btnReveal.text = "📖 해답 보기"
                 } else {
                     val keep = item.card != null && CardStore.isLocallyEdited(this, item.card.id)
-                    tvAnswer.text = styledStudyAnswer(this, item.answer, keep)
+                    val raw = item.caseItem?.answerWithThemes()?.ifBlank { item.answer } ?: item.answer
+                    tvAnswer.text = styledStudyAnswer(this, raw, keep)
                     tvAnswer.visibility = View.VISIBLE
                     btnReveal.text = "📕 해답 닫기"
                 }
@@ -411,7 +474,6 @@ class ExamSessionActivity : BaseActivity() {
         container.addView(btnQuest)
 
         btnSubmit.text = "🏁 마치기"
-        if (savedAny) Toast.makeText(this, "약술 메모는 각 주제의 메모로 저장됐어요", Toast.LENGTH_SHORT).show()
     }
 
     private fun examCheck(parent: LinearLayout, label: String): CheckBox {
@@ -427,10 +489,17 @@ class ExamSessionActivity : BaseActivity() {
             .filter { it.isChecked }
             .mapNotNull { (it.tag as? Int) }
             .toSet()
+        val weakCases = weakIdx.mapNotNull { items.getOrNull(it)?.caseItem }
+        weakCases.forEach { MockExamRepository.noteWeakCase(this, it) }
         val cards = weakIdx.flatMap { i -> relatedCards(items.getOrNull(i) ?: return@flatMap emptyList()) }
             .distinctBy { it.id }
         if (cards.isEmpty()) {
-            Toast.makeText(this, "체크한 문항이 없거나, 연결할 주제를 찾지 못했어요", Toast.LENGTH_SHORT).show()
+            val msg = if (weakCases.isNotEmpty()) {
+                "다음 모의고사 1번에 그 사례를 다시 넣었어요"
+            } else {
+                "체크한 문항이 없거나, 연결할 주제를 찾지 못했어요"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             return
         }
         DailyQuestStore.addExamWeak(this, cards)

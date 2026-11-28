@@ -118,7 +118,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="이번달 미인출"
+                        android:text="이번 달 미인출"
                         android:textColor="@color/text_main"
                         android:textSize="17sp"
                         android:textStyle="bold"/>

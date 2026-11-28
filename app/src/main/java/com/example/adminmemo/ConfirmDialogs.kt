@@ -17,6 +17,21 @@ fun Activity.confirmChoice(message: String, confirmLabel: String, onConfirm: () 
         .show()
 }
 
+fun Activity.confirmChoiceEither(
+    message: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit
+) {
+    AlertDialog.Builder(this)
+        .setMessage(message)
+        .setPositiveButton(confirmLabel) { _, _ -> onConfirm() }
+        .setNegativeButton(cancelLabel) { _, _ -> onCancel() }
+        .setCancelable(false)
+        .show()
+}
+
 /** 다음 장·다음 문제 확인. 제목 없이 문구만, 상자 높이는 20px 낮춘다. */
 fun Activity.confirmAdvance(
     message: String,

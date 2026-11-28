@@ -29,9 +29,30 @@ data class RecallSessionSnap(
 object RecallSessionStore {
     const val CHECKPOINT = 1
     const val FILE = "recall_session.json"
+    const val SIDE_FILE = "recall_side_session.json"
     private val gson = Gson()
 
-    private fun file(context: Context) = File(context.filesDir, FILE)
+    fun isSideSnap(snap: RecallSessionSnap): Boolean =
+        snap.retrain || snap.bodyWrite || snap.forcedIds.any { it.isNotBlank() }
+
+    private fun file(context: Context, side: Boolean = false) =
+        File(context.filesDir, if (side) SIDE_FILE else FILE)
+
+    private fun readFile(context: Context, side: Boolean): RecallSessionSnap? {
+        val f = file(context, side)
+        if (!f.exists()) return null
+        return parse(f.readText(Charsets.UTF_8))
+    }
+
+    private fun migrateSideOutOfDaily(context: Context) {
+        val daily = readFile(context, false) ?: return
+        if (!isSideSnap(daily)) return
+        val side = readFile(context, true)
+        if (side == null || !unfinished(side) || progressOf(daily) >= progressOf(side)) {
+            file(context, true).writeText(gson.toJson(daily), Charsets.UTF_8)
+        }
+        file(context, false).delete()
+    }
 
     fun parse(json: String): RecallSessionSnap? {
         if (json.isBlank()) return null
@@ -42,36 +63,44 @@ object RecallSessionStore {
         }
     }
 
-    fun load(context: Context): RecallSessionSnap? {
-        val f = file(context)
-        if (!f.exists()) return null
-        return parse(f.readText(Charsets.UTF_8))
+    fun load(context: Context, side: Boolean = false): RecallSessionSnap? {
+        if (!side) migrateSideOutOfDaily(context)
+        return readFile(context, side)
     }
 
-    fun save(context: Context, snap: RecallSessionSnap) {
+    fun save(context: Context, snap: RecallSessionSnap, side: Boolean = isSideSnap(snap)) {
+        if (!side) migrateSideOutOfDaily(context)
         val out = snap.copy(
             date = snap.date.ifBlank { TodayTtsStore.todayKey() },
             updatedAt = System.currentTimeMillis()
         )
-        file(context).writeText(gson.toJson(out), Charsets.UTF_8)
+        file(context, side).writeText(gson.toJson(out), Charsets.UTF_8)
         FirebaseSyncManager.notifyProgressChanged(context)
     }
 
-    fun clear(context: Context) {
+    fun clear(context: Context, side: Boolean = false) {
+        if (side) {
+            val f = file(context, true)
+            if (f.exists()) f.delete()
+            FirebaseSyncManager.notifyProgressChanged(context)
+            return
+        }
         save(
             context,
             RecallSessionSnap(
                 date = TodayTtsStore.todayKey(),
                 finished = true
-            )
+            ),
+            side = false
         )
     }
 
-    fun markFinished(context: Context) {
-        val cur = load(context)
+    fun markFinished(context: Context, side: Boolean = false) {
+        val cur = load(context, side)
         save(
             context,
-            (cur ?: RecallSessionSnap(date = TodayTtsStore.todayKey())).copy(finished = true)
+            (cur ?: RecallSessionSnap(date = TodayTtsStore.todayKey())).copy(finished = true),
+            side
         )
     }
 
@@ -104,35 +133,38 @@ object RecallSessionStore {
         snap.date == TodayTtsStore.todayKey()
 
     fun openToday(context: Context): Boolean {
-        val snap = load(context) ?: return false
+        val snap = load(context, false) ?: return false
+        if (isSideSnap(snap)) return false
         return unfinished(snap) && isToday(snap)
     }
 
     fun completedToday(context: Context): Boolean {
-        val snap = load(context) ?: return false
-        if (!isToday(snap) || snap.queueIds.isEmpty()) return false
+        val snap = load(context, false) ?: return false
+        if (isSideSnap(snap) || !isToday(snap) || snap.queueIds.isEmpty()) return false
         if (snap.finished) return true
         return snap.pendingRetry.isEmpty() && snap.index >= snap.queueIds.size
     }
 
     fun isOpenJson(json: String): Boolean {
         val snap = parse(json) ?: return false
+        if (isSideSnap(snap)) return false
         return unfinished(snap) && isToday(snap)
     }
 
-    fun mergeCloudJson(localJson: String, cloudJson: String): String {
+    fun mergeCloudJson(localJson: String, cloudJson: String, side: Boolean = false): String {
         val today = TodayTtsStore.todayKey()
         fun todayOf(json: String): RecallSessionSnap? {
             val snap = parse(json) ?: return null
-            return if (snap.date == today) snap else null
+            if (snap.date != today || isSideSnap(snap) != side) return null
+            return snap
         }
         val pick = mergeSnaps(todayOf(localJson), todayOf(cloudJson))
         return if (pick == null) "" else gson.toJson(pick)
     }
 
     fun packHit(context: Context): Map<String, Any>? {
-        val snap = load(context) ?: return null
-        if (!isToday(snap)) return null
+        val snap = load(context, false) ?: return null
+        if (isSideSnap(snap) || !isToday(snap)) return null
         if (snap.queueIds.isEmpty() && snap.resultIds.isEmpty()) return null
         return hashMapOf(
             "subject" to snap.subject,
@@ -157,9 +189,10 @@ object RecallSessionStore {
 
     fun overlayHit(context: Context, raw: Any?) {
         val incoming = fromHit(raw)?.takeIf { isToday(it) } ?: return
-        val local = load(context)?.takeIf { isToday(it) }
+        val side = isSideSnap(incoming)
+        val local = load(context, side)?.takeIf { isToday(it) }
         val merged = mergeSnaps(local, incoming) ?: return
-        file(context).writeText(gson.toJson(merged), Charsets.UTF_8)
+        file(context, side).writeText(gson.toJson(merged), Charsets.UTF_8)
     }
 
     fun mergeHit(a: Any?, b: Any?): Map<String, Any>? {
@@ -178,9 +211,22 @@ object RecallSessionStore {
 
     private fun progressOf(s: RecallSessionSnap) = s.resultIds.size * 10 + s.index
 
+    private fun sessionClosed(s: RecallSessionSnap): Boolean =
+        s.pendingRetry.isEmpty() && s.queueIds.isNotEmpty() && s.index >= s.queueIds.size
+
     private fun mergeSnaps(a: RecallSessionSnap?, b: RecallSessionSnap?): RecallSessionSnap? {
         if (a == null) return b
         if (b == null) return a
+        if (isSideSnap(a) != isSideSnap(b)) return if (isSideSnap(a)) b else a
+        val newer = if (a.updatedAt >= b.updatedAt) a else b
+        if (newer.finished || sessionClosed(newer)) {
+            return newer.copy(
+                pendingRetry = emptyList(),
+                finished = true,
+                date = newer.date.ifBlank { TodayTtsStore.todayKey() },
+                updatedAt = newer.updatedAt
+            )
+        }
         if (!sameScope(a, b)) {
             val pa = progressOf(a)
             val pb = progressOf(b)
@@ -305,21 +351,22 @@ object RecallSessionStore {
         "updatedAt" to snap.updatedAt
     )
 
-    fun isHollowJson(json: String): Boolean {
+    fun isHollowJson(json: String, side: Boolean = false): Boolean {
         if (json.isBlank()) return true
         val snap = parse(json) ?: return true
+        if (isSideSnap(snap) != side) return true
         return !snap.finished && snap.queueIds.isEmpty()
     }
 
     fun scopeLabel(snap: RecallSessionSnap): String {
         val who = when {
             snap.caseMode -> "사례"
-            snap.unseen -> "이번 달 미학습"
+            snap.unseen -> "이번 달 미인출"
             snap.retrain -> "다시 인출"
             snap.bodyWrite -> "본문 쓰기 인출"
             snap.forcedIds.isNotEmpty() -> "퀘스트"
-            snap.period == 1 -> "1차 과목"
-            snap.period == 2 -> "2차 과목"
+            snap.period == 1 -> "1교시"
+            snap.period == 2 -> "2교시"
             snap.subject.isNotBlank() && snap.subject != ALL_SUBJECTS_KEY -> snap.subject
             else -> "전체"
         }

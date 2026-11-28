@@ -15,6 +15,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 class SubjectSelectActivity : BaseActivity() {
 
+    private lateinit var purpose: String
+
     private data class SubjectRow(
         val key: String,
         val title: String,
@@ -78,7 +80,7 @@ class SubjectSelectActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_subject_select)
 
-        val purpose = intent.getStringExtra(EXTRA_PURPOSE) ?: PURPOSE_STUDY
+        purpose = intent.getStringExtra(EXTRA_PURPOSE) ?: PURPOSE_STUDY
         val header = findViewById<TextView>(R.id.tvSubjectHeader)
         val headerIcon = findViewById<android.widget.ImageView>(R.id.ivSubjectHeaderIcon)
         header.text = when (purpose) {
@@ -86,6 +88,7 @@ class SubjectSelectActivity : BaseActivity() {
             PURPOSE_MANAGE -> "📄 본문내용관리 — 과목 선택"
             PURPOSE_MANAGE_CASE -> "⚖️ 사례문제 관리 — 과목 선택"
             PURPOSE_OUTLINE -> "목차학습 — 과목 선택"
+            PURPOSE_SCAN -> "빠른 훑기 — 과목 선택"
             PURPOSE_EXAM -> "⏱️ 모의고사 — 과목 선택"
             PURPOSE_RECALL -> "한 과목 인출 — 과목 선택"
             else -> "본문학습 — 과목 선택"
@@ -99,15 +102,31 @@ class SubjectSelectActivity : BaseActivity() {
                 headerIcon.visibility = View.VISIBLE
                 headerIcon.setImageResource(R.drawable.ic_tile_outline)
             }
+            PURPOSE_SCAN -> {
+                headerIcon.visibility = View.VISIBLE
+                headerIcon.setImageResource(R.drawable.ic_tile_scan)
+            }
             else -> headerIcon.visibility = View.GONE
         }
         findViewById<TextView>(R.id.tvSubjectHint).text = when (purpose) {
             PURPOSE_STUDY -> "일하는 동안엔 약점학습으로, 최근 인출에서 막힌 장만 이어서 읽어요. 과목은 섞입니다."
             PURPOSE_OUTLINE -> "과목을 고르면 그 과목 전체를 목차로 외워요. 약점학습은 최근 인출에서 막힌 장만 모읍니다."
+            PURPOSE_SCAN -> "이해하지 말고 대목차와 중목차만 빠르게 넘깁니다. 인출 전에 자리를 잡는 단계입니다."
             PURPOSE_RECALL -> "아직 안 연 장이 있으면 그 비율이 높은 과목, 다 열었으면 약점이 가장 많은 과목을 추천합니다."
             else -> "과목은 「학습내용 관리」에서 본문을 넣으면 늘어납니다."
         }
 
+        bindSubjectGrid()
+        if (FirebaseSyncManager.isSignedIn()) {
+            FirebaseSyncManager.syncProgressNow(this) { _, _ ->
+                runOnUiThread {
+                    if (!isDestroyed) bindSubjectGrid()
+                }
+            }
+        }
+    }
+
+    private fun bindSubjectGrid() {
         val subjects = if (purpose == PURPOSE_MANAGE_CASE) {
             orderedSubjects(
                 MockExamStore.getAll(this)
@@ -140,12 +159,28 @@ class SubjectSelectActivity : BaseActivity() {
         } else {
             null
         }
+        val scanSnap = if (purpose == PURPOSE_SCAN) {
+            val snap = OutlineScanSessionStore.load(this)
+            if (OutlineScanSessionStore.unfinished(snap) && snap != null && OutlineScanSessionStore.isToday(snap)) {
+                snap
+            } else {
+                null
+            }
+        } else {
+            null
+        }
         val subjectRows = subjects.map { sub ->
             val cov = coverage[canonicalizeSubject(sub)]
             val unseen = cov?.unseen ?: 0
             val weak = cov?.weak ?: 0
-            val continuing = contSnap != null &&
-                canonicalizeSubject(contSnap.subject) == canonicalizeSubject(sub)
+            val continuing = when {
+                purpose == PURPOSE_SCAN ->
+                    scanSnap != null &&
+                        canonicalizeSubject(scanSnap.subject) == canonicalizeSubject(sub)
+                else ->
+                    contSnap != null &&
+                        canonicalizeSubject(contSnap.subject) == canonicalizeSubject(sub)
+            }
             SubjectRow(
                 key = sub,
                 title = sub,
@@ -155,10 +190,12 @@ class SubjectSelectActivity : BaseActivity() {
                     else -> "미인출 ${unseen}장"
                 },
                 recommend = purpose == PURPOSE_RECALL && canonicalizeSubject(sub) == recommendKey,
-                remain = if (continuing && contSnap != null) {
-                    (contSnap.queueIds.size - contSnap.index).coerceAtLeast(0)
-                } else {
-                    0
+                remain = when {
+                    continuing && purpose == PURPOSE_SCAN && scanSnap != null ->
+                        OutlineScanSessionStore.remaining(scanSnap)
+                    continuing && contSnap != null ->
+                        (contSnap.queueIds.size - contSnap.index).coerceAtLeast(0)
+                    else -> 0
                 },
                 continuing = continuing
             )
@@ -176,7 +213,7 @@ class SubjectSelectActivity : BaseActivity() {
         }
         rv.layoutManager = grid
 
-        if (subjects.isEmpty()) {
+        if (subjects.isEmpty() && rv.adapter == null) {
             Toast.makeText(this, "등록된 과목이 없어요", Toast.LENGTH_SHORT).show()
         }
 
@@ -208,6 +245,13 @@ class SubjectSelectActivity : BaseActivity() {
                     Intent(this, RecallActivity::class.java)
                         .putExtra(EXTRA_SUBJECT, subject)
                         .putExtra(EXTRA_RECALL_PERIOD, 0)
+                )
+                return@SubjectAdapter
+            }
+            if (purpose == PURPOSE_SCAN) {
+                startActivity(
+                    Intent(this, OutlineScanActivity::class.java)
+                        .putExtra(EXTRA_SUBJECT, subject)
                 )
                 return@SubjectAdapter
             }

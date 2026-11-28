@@ -33,18 +33,21 @@ object FirebaseSyncManager {
         "wrong_notes.json",
         "study_log.json",
         "outline_fade_session.json",
+        "outline_scan_session.json",
         "content_study_session.json",
         "memory_levels.json",
         "today_tts.json",
         "recall.json",
         "recall_session.json",
+        "recall_side_session.json",
         "recall_quests.json",
         "study_load.json",
         "read_pass.json",
         "exam_chance.json",
         "study_week.json",
         "today_study.json",
-        "skill_pulse.json"
+        "skill_pulse.json",
+        MockExamRepository.FILE
     )
 
     private val contentFiles = listOf(
@@ -77,7 +80,6 @@ object FirebaseSyncManager {
     @Volatile private var ownTickAt = 0L
     @Volatile private var ownTodayAt = 0L
     @Volatile private var ownHitsAt = 0L
-    @Volatile private var progressGen = 0L
     private var appCtx: Context? = null
     private var listenReg: ListenerRegistration? = null
     private var listenTodayReg: ListenerRegistration? = null
@@ -121,7 +123,14 @@ object FirebaseSyncManager {
     }
 
     private fun notifyUi() {
-        mainHandler.post { uiListeners.forEach { it() } }
+        mainHandler.post {
+            uiListeners.forEach { listener ->
+                try {
+                    listener()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     private fun onIo(block: () -> Unit) {
@@ -131,6 +140,9 @@ object FirebaseSyncManager {
             } catch (_: Exception) {
                 applyingRemote = false
                 syncing = false
+                pendingAfterSync = true
+                val ctx = appCtx ?: return@execute
+                mainHandler.post { runSmart(ctx, null) }
             }
         }
     }
@@ -181,15 +193,17 @@ object FirebaseSyncManager {
         listenHitsReg = col.document("hits").addSnapshotListener { snap, err ->
             if (err != null || snap == null || !snap.exists()) return@addSnapshotListener
             if (snap.metadata.hasPendingWrites()) return@addSnapshotListener
-            if (isOwnUpdatedAt(snap, ownHitsAt)) return@addSnapshotListener
             val ctx = appCtx ?: return@addSnapshotListener
             val days = snap.get("days")
             onIo {
-                TodayStudyStore.applyHits(ctx, days)
-                DailyQuestStore.overlayHitsFromWeek(ctx)
-                DailyQuestStore.guardOpenRecallSession(ctx)
-                notifyUi()
+                ProgressGate.run {
+                    TodayStudyStore.applyHits(ctx, days)
+                    DailyQuestStore.overlayHitsFromWeek(ctx)
+                    DailyQuestStore.guardOpenRecallSession(ctx)
+                    notifyUi()
+                }
             }
+            if (!isOwnUpdatedAt(snap, ownHitsAt)) onRemoteHint()
         }
     }
 
@@ -244,7 +258,6 @@ object FirebaseSyncManager {
     /** 진도 파일이 바뀌면 오늘 기록은 바로, 나머지는 2초 뒤 클라우드와 합친다. */
     fun notifyProgressChanged(context: Context) {
         appCtx = context.applicationContext
-        progressGen++
         if (!isSignedIn()) return
         dirty = true
         if (!todayScheduled) {
@@ -435,9 +448,11 @@ object FirebaseSyncManager {
             "read_pass.json",
             "recall.json",
             RecallSessionStore.FILE,
+            RecallSessionStore.SIDE_FILE,
             "recall_quests.json",
             "study_week.json",
             OutlineFadeSessionStore.FILE,
+            OutlineScanSessionStore.FILE,
             ContentStudySessionStore.FILE
         )
         var left = names.size
@@ -457,7 +472,6 @@ object FirebaseSyncManager {
         val ref = dataCol(user.uid).document("hits")
         val local = TodayStudyStore.packHits(context)
         val now = System.currentTimeMillis()
-        ownHitsAt = now
         db.runTransaction { tx ->
             val snap = tx.get(ref)
             val merged = TodayStudyStore.unionHits(local, snap.get("days"))
@@ -472,16 +486,19 @@ object FirebaseSyncManager {
             )
             true
         }
-            .addOnSuccessListener { onComplete(true, null) }
+            .addOnSuccessListener {
+                ownHitsAt = now
+                onComplete(true, null)
+            }
             .addOnFailureListener { e -> onComplete(false, e.localizedMessage) }
     }
 
     private fun bumpTick(uid: String, context: Context, onComplete: (Boolean, String?) -> Unit) {
         val now = System.currentTimeMillis()
-        ownTickAt = now
         dataCol(uid).document("tick")
             .set(hashMapOf("updatedAt" to now), SetOptions.merge())
             .addOnSuccessListener {
+                ownTickAt = now
                 AppPrefs.setLocalSyncTimestamp(context, now)
                 AppPrefs.setCloudSyncTimestamp(context, now)
                 onComplete(true, null)
@@ -954,7 +971,9 @@ object FirebaseSyncManager {
                     !t.contains("\"gradedIds\":[\"") &&
                     !t.contains("\"progress\":")
             "recall_session.json" -> RecallSessionStore.isHollowJson(json)
+            "recall_side_session.json" -> RecallSessionStore.isHollowJson(json, side = true)
             "outline_fade_session.json" -> OutlineFadeSessionStore.isHollowJson(json)
+            "outline_scan_session.json" -> OutlineScanSessionStore.isHollowJson(json)
             "content_study_session.json" -> ContentStudySessionStore.isHollowJson(json) 
             "study_log.json" ->
                 !t.contains("\"todayTopics\":[\"") &&
@@ -966,6 +985,7 @@ object FirebaseSyncManager {
             "study_week.json" -> StudyWeekStore.isHollowJson(json)
             "today_study.json" -> TodayStudyStore.isHollowJson(json)
             "skill_pulse.json" -> SkillPulseStore.isHollowJson(json)
+            MockExamRepository.FILE -> MockExamRepository.isHollowJson(json)
             "wrong_notes.json", "wrong_ids.json", "memos.json" -> t == "{}" || t == "[]"
             else -> false
         }
@@ -1013,8 +1033,7 @@ object FirebaseSyncManager {
         context: Context,
         pack: CloudProgress,
         done: () -> Unit
-    ) {
-        val gen = progressGen
+    ) = ProgressGate.run apply@{
         TodayStudyStore.rollIntoAccumulated(context)
         val todayCloud = todayJsonFrom(pack.today, pack.backup, pack.shards)
         TodayStudyStore.foldIfStaleJson(context, todayCloud)
@@ -1025,8 +1044,7 @@ object FirebaseSyncManager {
             val cloud = cloudForFile(pack, name)
             merged[name] = mergeFile(context, name, local, cloud)
         }
-        val sessionOpen = RecallSessionStore.isOpenJson(merged["recall_session.json"].orEmpty()) ||
-            RecallSessionStore.openToday(context)
+        val sessionOpen = RecallSessionStore.isOpenJson(merged["recall_session.json"].orEmpty())
         merged["recall_quests.json"] = DailyQuestStore.mergeCloudJson(
             localText(context, "recall_quests.json"),
             cloudForFile(pack, "recall_quests.json"),
@@ -1037,10 +1055,6 @@ object FirebaseSyncManager {
             cloudForFile(pack, "wrong_ids.json"),
             merged["wrong_notes.json"].orEmpty()
         )
-        if (gen != progressGen) {
-            done()
-            return
-        }
         writeNamedFiles(context, merged)
         TodayStudyStore.applyHits(context, pack.hits?.get("days"))
         TodayStudyStore.applyMerged(context, merged["today_study.json"].orEmpty())
@@ -1052,7 +1066,9 @@ object FirebaseSyncManager {
     }
 
     private fun mergeFile(context: Context, name: String, local: String, cloud: String): String {
-        if (local.isBlank()) return cloud
+        if (local.isBlank()) {
+            return if (name == "recall_session.json" && isHollowProgress(name, cloud)) "" else cloud
+        }
         if (cloud.isBlank()) return local
         if (isHollowProgress(name, local) && !isHollowProgress(name, cloud)) return cloud
         if (isHollowProgress(name, cloud) && !isHollowProgress(name, local)) return local
@@ -1064,13 +1080,14 @@ object FirebaseSyncManager {
             "today_tts.json" -> TodayTtsStore.mergeCloudJson(local, cloud)
             "recall.json" -> RecallStore.mergeCloudJson(local, cloud)
             "recall_session.json" -> RecallSessionStore.mergeCloudJson(local, cloud)
+            "recall_side_session.json" -> RecallSessionStore.mergeCloudJson(local, cloud, side = true)
             "outline_fade_session.json" -> OutlineFadeSessionStore.mergeCloudJson(local, cloud)
+            "outline_scan_session.json" -> OutlineScanSessionStore.mergeCloudJson(local, cloud)
             "content_study_session.json" -> ContentStudySessionStore.mergeCloudJson(local, cloud)
             "recall_quests.json" -> DailyQuestStore.mergeCloudJson(
                 local,
                 cloud,
-                sessionOpen = RecallSessionStore.openToday(context) ||
-                    RecallSessionStore.isOpenJson(localText(context, RecallSessionStore.FILE))
+                sessionOpen = RecallSessionStore.isOpenJson(localText(context, RecallSessionStore.FILE))
             )
             "study_load.json" -> StudyLoadStore.mergeCloudJson(local, cloud)
             "read_pass.json" -> ReadPassStore.mergeCloudJson(local, cloud)
@@ -1078,6 +1095,7 @@ object FirebaseSyncManager {
             "study_week.json" -> StudyWeekStore.mergeCloudJson(local, cloud)
             "today_study.json" -> TodayStudyStore.mergeCloudJson(local, cloud)
             "skill_pulse.json" -> SkillPulseStore.mergeCloudJson(local, cloud)
+            MockExamRepository.FILE -> MockExamRepository.mergeCloudJson(local, cloud)
             "wrong_ids.json" -> local
             else -> local
         }

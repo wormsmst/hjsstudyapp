@@ -24,7 +24,20 @@ object GeminiClient {
     fun ask(apiKey: String, question: String, contextText: String, callback: (answer: String?, error: String?) -> Unit) {
         Thread {
             try {
-                val prompt = "학습 자료:\n${contextText.take(2200)}\n\n질문: $question\n한국어로 짧게 답해."
+                val prompt = buildString {
+                    appendLine("행정사 2차 수험생에게 설명하는 학습 도우미다.")
+                    appendLine("학습 자료 범위 안에서 질문한 내용을 시험에 바로 옮길 수 있게 자세히 풀어 써라.")
+                    appendLine("- 한국어로 답한다.")
+                    appendLine("- 한두 문장으로 끝내지 말고, 의의·요건·효과·예외·비슷한 개념과의 구별을 자료에 있으면 빠짐없이 적는다.")
+                    appendLine("- 조문·판례·숫자·요건 나열이 자료에 있으면 그대로 짚는다.")
+                    appendLine("- 목차처럼 나눠 설명하고, 필요하면 짧은 사례를 붙인다.")
+                    appendLine("- 자료에 없는 내용은 지어내지 말고, 자료에 없다고만 적는다.")
+                    appendLine()
+                    appendLine("학습 자료:")
+                    appendLine(contextText.take(8000))
+                    appendLine()
+                    append("질문: $question")
+                }
 
                 val cached = workingModel
                 val models = if (cached != null && cached in MODELS) {
@@ -89,10 +102,10 @@ object GeminiClient {
             conn.setRequestProperty("x-goog-api-key", apiKey)
             conn.doOutput = true
             conn.connectTimeout = 8000
-            conn.readTimeout = 20000
+            conn.readTimeout = 35000
 
             val gen = JSONObject().apply {
-                put("maxOutputTokens", 512)
+                put("maxOutputTokens", 2048)
                 put("temperature", 0.2)
                 if (withThinkingHint) {
                     put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))

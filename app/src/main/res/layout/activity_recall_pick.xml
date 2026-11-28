@@ -174,12 +174,113 @@
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="이번 달 미인출" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallUnseenSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="아직 한 번도 안 쓴 주제" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
+                    <TextView android:id="@+id/tvRecallUnseenSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="이번 달에 아직 인출하지 않은 주제" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallUnseenBadge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallUnseenCont" layout="@layout/view_tile_continue"/>
                 </FrameLayout>
             </androidx.cardview.widget.CardView>
         </LinearLayout>
+
+        <androidx.cardview.widget.CardView
+            android:id="@+id/cardTodayLoad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="6dp"
+            android:layout_marginBottom="6dp"
+            app:cardBackgroundColor="@color/today_load_tile"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingTop="10dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="10dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvTodayLoadCount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="오늘 12장"
+                        android:textColor="@color/text_main"
+                        android:textSize="22sp"
+                        android:textStyle="bold"/>
+
+                    <TextView
+                        android:id="@+id/tvTodayLoadPlan"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="평소 분량"
+                        android:textColor="@color/text_sub"
+                        android:textSize="13sp"/>
+
+                    <TextView
+                        android:id="@+id/btnTodayLoadReset"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="2dp"
+                        android:text="평소대로"
+                        android:textColor="@color/primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_stepper_cluster"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="4dp">
+
+                    <TextView
+                        android:id="@+id/btnTodayLoadMinus"
+                        android:layout_width="48dp"
+                        android:layout_height="52dp"
+                        android:background="@drawable/bg_stepper_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="−"
+                        android:textColor="@color/text_on_header"
+                        android:textSize="26sp"
+                        android:textStyle="bold"/>
+
+                    <TextView
+                        android:id="@+id/btnTodayLoadPlus"
+                        android:layout_width="48dp"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_stepper_btn"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="+"
+                        android:textColor="@color/text_on_header"
+                        android:textSize="26sp"
+                        android:textStyle="bold"/>
+                </LinearLayout>
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
     </LinearLayout>
 </ScrollView>

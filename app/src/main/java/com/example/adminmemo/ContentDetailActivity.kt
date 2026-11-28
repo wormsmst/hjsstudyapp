@@ -140,6 +140,7 @@ class ContentDetailActivity : BaseActivity() {
                         EXTRA_RECALL_BODY,
                         DailyQuestStore.openQuestForCard(this, card.id)?.type == DailyQuestStore.TYPE_BODY
                     )
+                    .putExtra(EXTRA_RECALL_FROM_QUEST, true)
             )
         }
 

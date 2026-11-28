@@ -79,6 +79,7 @@ class CaseContentManageActivity : BaseActivity() {
             item.title.contains(q, true) ||
                 item.question.contains(q, true) ||
                 item.topic.contains(q, true) ||
+                item.themeList().any { it.contains(q, true) } ||
                 item.keywordList().any { it.contains(q, true) }
         }
         adapter.submit(filtered)
@@ -90,6 +91,7 @@ class CaseContentManageActivity : BaseActivity() {
         val etTopic = view.findViewById<EditText>(R.id.etCaseTopic)
         val etBody = view.findViewById<EditText>(R.id.etCaseBody)
         val etExpl = view.findViewById<EditText>(R.id.etCaseExplanation)
+        val etThemes = view.findViewById<EditText>(R.id.etCaseThemes)
         val etKw = view.findViewById<EditText>(R.id.etCaseKeywords)
 
         if (existing != null) {
@@ -97,6 +99,7 @@ class CaseContentManageActivity : BaseActivity() {
             etTopic.setText(existing.topic.ifBlank { existing.keywordList().firstOrNull().orEmpty() })
             etBody.setText(existing.question)
             etExpl.setText(existing.explanation)
+            etThemes.setText(existing.themeList().joinToString(", "))
             etKw.setText(existing.keywordList().joinToString(", "))
         }
 
@@ -123,7 +126,8 @@ class CaseContentManageActivity : BaseActivity() {
                         explanation = etExpl.text.toString().trim(),
                         keywords = keywords,
                         issues = keywords,
-                        topic = topic
+                        topic = topic,
+                        themes = parseKeywords(etThemes.text.toString())
                     )
                     if (existing == null) MockExamStore.add(this, item)
                     else MockExamStore.update(this, item)
@@ -166,9 +170,14 @@ class CaseContentManageActivity : BaseActivity() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             holder.tvTitle.text = item.title
+            val themes = item.themeList().take(4).joinToString(" · ")
             val kws = item.keywordList().take(4).joinToString(" · ")
             val preview = item.question.replace("\n", " ").take(50)
-            holder.tvSubtitle.text = if (kws.isNotBlank()) kws else preview
+            holder.tvSubtitle.text = when {
+                themes.isNotBlank() -> "테마  $themes"
+                kws.isNotBlank() -> kws
+                else -> preview
+            }
             holder.tvSubtitle.visibility = View.VISIBLE
             holder.itemView.setOnClickListener { onClick(item) }
         }

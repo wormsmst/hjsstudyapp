@@ -31,27 +31,62 @@ class OutlineFadeActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        fun begin() {
-            queue = loadQueue()
-            restoreFadeSession()
-            if (queue.isEmpty()) {
-                Toast.makeText(this, "목차로 외울 장이 없어요", Toast.LENGTH_SHORT).show()
-                finish()
-                return
-            }
-            setContentView(R.layout.activity_outline_fade)
-            bindFadePages()
-            confirmLeaveOnBack("목차학습을 그만둘까요?") { index < queue.size }
-            findViewById<View>(R.id.btnFadeReveal).setOnClickListener { revealNext() }
-            findViewById<View>(R.id.btnFadeCheck).setOnClickListener { showAnswer() }
-            findViewById<View>(R.id.btnFadeNext).setOnClickListener { askNextCard() }
-            findViewById<View>(R.id.tvFadeShowTree).setOnClickListener {
-                portraitTreeOpen = true
-                bindChrome()
-            }
-            showCard()
+        queue = loadQueue()
+        if (queue.isEmpty()) {
+            Toast.makeText(this, "목차로 외울 장이 없어요", Toast.LENGTH_SHORT).show()
+            finish()
+            return
         }
-        begin()
+        setContentView(R.layout.activity_outline_fade)
+        bindFadePages()
+        confirmLeaveOnBack("목차학습을 그만둘까요?") { index < queue.size }
+        findViewById<View>(R.id.btnFadeReveal).setOnClickListener { revealNext() }
+        findViewById<View>(R.id.btnFadeCheck).setOnClickListener { showAnswer() }
+        findViewById<View>(R.id.btnFadeNext).setOnClickListener { askNextCard() }
+        findViewById<View>(R.id.tvFadeShowTree).setOnClickListener {
+            portraitTreeOpen = true
+            bindChrome()
+        }
+        startFadeCard()
+    }
+
+    private fun startFadeCard() {
+        val snap = OutlineFadeSessionStore.load(this)
+        val snapId = snap?.let { it.queueIds.getOrNull(it.index) }
+        val openingId = queue.getOrNull(index)?.id
+        val other = snap != null &&
+            OutlineFadeSessionStore.unfinished(snap) &&
+            OutlineFadeSessionStore.isToday(snap) &&
+            !snapId.isNullOrBlank() &&
+            !openingId.isNullOrBlank() &&
+            snapId != openingId
+        if (other && snap != null) {
+            val otherCard = CardStore.getAllCards(this).firstOrNull { it.id == snapId }
+            val title = otherCard?.topicTitle?.ifBlank { otherCard.title }.orEmpty().ifBlank { "이전 장" }
+            confirmChoiceEither(
+                "오늘 하던 「$title」이 있어요. 이어서 할까요?",
+                "이어서",
+                "이 장부터",
+                onConfirm = {
+                    adoptFadeSnap(snap)
+                    showCard()
+                },
+                onCancel = { showCard() }
+            )
+            return
+        }
+        restoreFadeSession()
+        showCard()
+    }
+
+    private fun adoptFadeSnap(snap: OutlineFadeSnap) {
+        val byId = CardStore.getAllCards(this).associateBy { it.id }
+        val cards = snap.queueIds.mapNotNull { byId[it] }
+        if (cards.isEmpty()) return
+        queue = cards
+        index = snap.index.coerceIn(0, (queue.size - 1).coerceAtLeast(0))
+        throughLevel = snap.throughLevel
+        writeMode = snap.writeMode
     }
 
     private fun loadQueue(): List<Card> {
@@ -144,13 +179,18 @@ class OutlineFadeActivity : BaseActivity() {
         val tree = findViewById<View>(R.id.scrollFadeTree)
         val right = findViewById<View>(R.id.layoutFadeRightPage)
         split.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        val gutter = if (land) (40 * resources.displayMetrics.density).toInt() else 0
+        val gutter = if (land) (10 * resources.displayMetrics.density).toInt() else 0
         fun pane(v: View, first: Boolean) {
             val lp = v.layoutParams as LinearLayout.LayoutParams
             lp.width = if (land) 0 else ViewGroup.LayoutParams.MATCH_PARENT
             lp.height = if (land) ViewGroup.LayoutParams.MATCH_PARENT
             else if (first) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
-            lp.weight = if (land || first) 1f else 0f
+            lp.weight = when {
+                land && first -> 60f
+                land -> 40f
+                first -> 1f
+                else -> 0f
+            }
             lp.marginStart = if (land && !first) gutter else 0
             v.layoutParams = lp
         }
@@ -184,9 +224,14 @@ class OutlineFadeActivity : BaseActivity() {
         showTree.visibility = if (hideTree) View.VISIBLE else View.GONE
         val rightLp = right.layoutParams as LinearLayout.LayoutParams
         if (land) {
+            val treeLp = tree.layoutParams as LinearLayout.LayoutParams
+            treeLp.width = 0
+            treeLp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            treeLp.weight = 60f
+            tree.layoutParams = treeLp
             rightLp.width = 0
             rightLp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            rightLp.weight = 1f
+            rightLp.weight = 40f
         } else if (answerOn) {
             rightLp.width = ViewGroup.LayoutParams.MATCH_PARENT
             rightLp.height = 0
@@ -213,10 +258,16 @@ class OutlineFadeActivity : BaseActivity() {
 
     private fun bindFadeButtons() {
         val land = isLandscape()
+        val phoneLand = land && resources.configuration.smallestScreenWidthDp < 600
         val floor = resources.getDimensionPixelSize(R.dimen.btn_min_height)
-        val h = if (land) floor * 2 else floor
+        val h = when {
+            phoneLand -> resources.getDimensionPixelSize(R.dimen.fade_phone_land_btn_height)
+            land -> floor * 2
+            else -> floor
+        }
         val d = resources.displayMetrics.density
         val padV = (8 * d).toInt()
+        var firstVisible = true
         listOf(R.id.btnFadeReveal, R.id.btnFadeCheck, R.id.btnFadeNext).forEach { id ->
             val btn = findViewById<MaterialButton>(id)
             btn.insetTop = 0
@@ -231,6 +282,14 @@ class OutlineFadeActivity : BaseActivity() {
             btn.setPaddingRelative(btn.paddingStart, padV, btn.paddingEnd, padV)
             val lp = btn.layoutParams as LinearLayout.LayoutParams
             lp.height = h
+            lp.marginStart = if (btn.visibility == View.VISIBLE && firstVisible) {
+                firstVisible = false
+                0
+            } else if (btn.visibility == View.VISIBLE) {
+                (8 * d).toInt()
+            } else {
+                0
+            }
             btn.layoutParams = lp
         }
     }
@@ -238,7 +297,7 @@ class OutlineFadeActivity : BaseActivity() {
     private fun askNextCard() {
         val last = index >= queue.size - 1
         confirmAdvance(
-            if (last) "목차학습을 끝낼까요?" else "다음 장으로 넘어갈까요??",
+            if (last) "목차학습을 끝낼까요?" else "다음 장으로 넘어갈까요?",
             if (last) "끝내기" else "넘어가기"
         ) { nextCard() }
     }
@@ -304,7 +363,7 @@ class OutlineFadeActivity : BaseActivity() {
             keepTypedBreaks = card != null && CardStore.isLocallyEdited(this, card.id)
         )
         answerOn = true
-        portraitTreeOpen = true
+        portraitTreeOpen = isLandscape()
         bindStep()
         bindChrome()
     }

@@ -29,6 +29,13 @@ import kotlin.math.roundToInt
 
 class HomeActivity : BaseActivity() {
 
+    private val onFriends = {
+        if (!isDestroyed) {
+            bindHomeStats()
+            alertFriendRequests()
+        }
+    }
+    private var alertedFriendIds: Set<String> = emptySet()
     private val tipHandler = Handler(Looper.getMainLooper())
     private val tipTick = Runnable { refreshHomeHeader(); scheduleTipRefresh() }
     private val tabKeys = listOf("today", "review", "tools")
@@ -54,6 +61,9 @@ class HomeActivity : BaseActivity() {
         setContentView(R.layout.activity_home)
         gestureDetector = GestureDetector(this, HomeSwipeListener())
 
+        findViewById<View>(R.id.rowHomeStats).setOnClickListener {
+            startActivity(Intent(this, FriendActivity::class.java))
+        }
         findViewById<CardView>(R.id.cardDday).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -74,6 +84,9 @@ class HomeActivity : BaseActivity() {
         }
         findViewById<CardView>(R.id.tileOutlineFade).setOnClickListener {
             goToSubjectSelect(PURPOSE_OUTLINE)
+        }
+        findViewById<CardView>(R.id.tileOutlineScan).setOnClickListener {
+            goToSubjectSelect(PURPOSE_SCAN)
         }
         findViewById<CardView>(R.id.tileExtraStudy).setOnClickListener {
             startActivity(Intent(this, ExtraStudyActivity::class.java))
@@ -123,6 +136,7 @@ class HomeActivity : BaseActivity() {
         super.onConfigurationChanged(newConfig)
         applyHomeTileHeights()
         applyDdayQuestRow()
+        bindHomeStats()
         pagerWidth = 0
         val host = findViewById<View>(R.id.homePages)
         host.post { layoutHomePager(host.width) }
@@ -156,6 +170,9 @@ class HomeActivity : BaseActivity() {
         }
         val swiped = gestureDetector.onTouchEvent(ev)
         if (swipeLocked || swiped) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP && !swiped) {
+                switchHomeTabByDrag(ev.x - downX, ev.y - downY)
+            }
             if (ev.actionMasked == MotionEvent.ACTION_UP ||
                 ev.actionMasked == MotionEvent.ACTION_CANCEL
             ) {
@@ -168,6 +185,7 @@ class HomeActivity : BaseActivity() {
 
     override fun onStart() {
         super.onStart()
+        FriendCircle.addListener(onFriends)
         scheduleTipRefresh()
         window.decorView.post {
             if (isDestroyed) return@post
@@ -183,7 +201,7 @@ class HomeActivity : BaseActivity() {
             DailyQuestStore.addDueCurveQuests(this)
             refreshHomeHeader()
         }, 120)
-        if (FirebaseSyncManager.isSignedIn() && !FirebaseSyncManager.progressIsFresh()) {
+        if (FirebaseSyncManager.isSignedIn()) {
             FirebaseSyncManager.syncProgressNow(this) { _, _ ->
                 runOnUiThread {
                     if (isDestroyed) return@runOnUiThread
@@ -201,6 +219,7 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onStop() {
+        FriendCircle.removeListener(onFriends)
         tipHandler.removeCallbacks(tipTick)
         tipHandler.removeCallbacks(refreshCloudRun)
         super.onStop()
@@ -246,9 +265,8 @@ class HomeActivity : BaseActivity() {
         val recallBusy = !recallDone && recallOpen
         findViewById<TextView>(R.id.tvTileRecallLabel).text = "인출학습"
         bindStatusBadge(R.id.tvTileRecallBadge, done = recallDone, inProgress = recallBusy, n = remaining)
-        val boostN = DailyQuestStore.openBoostCount(this)
         findViewById<TextView>(R.id.tvTileExtraLabel).text = "보충학습"
-        bindTileBadge(R.id.tvTileExtraBadge, boostN)
+        findViewById<TextView>(R.id.tvTileScanLabel).text = "빠른 훑기"
         findViewById<TextView>(R.id.tvTileWrongLabel).text = "오답노트"
         findViewById<TextView>(R.id.tvTileProgressLabel).text = "학습진도"
         bindHomeQuests()
@@ -345,7 +363,8 @@ class HomeActivity : BaseActivity() {
     private fun defaultTileNames(tab: String): List<String> = when (tab) {
         "today" -> listOf(
             "tileTodayTts", "tileStudy", "tileRecall",
-            "tileQuests", "tileOutlineFade", "tileExtraStudy"
+            "tileQuests", "tileOutlineFade", "tileOutlineScan",
+            "tileExtraStudy"
         )
         "review" -> listOf("tileWrongNotes", "tileExam", "tileProgress")
         else -> listOf("tileManage", "tileSettings", "tileStudyLoad")
@@ -456,7 +475,7 @@ class HomeActivity : BaseActivity() {
         val h = resources.getDimensionPixelSize(R.dimen.home_screen_tile_min)
         val ids = intArrayOf(
             R.id.tileTodayTts, R.id.tileStudy, R.id.tileRecall, R.id.tileQuests,
-            R.id.tileOutlineFade, R.id.tileExtraStudy, R.id.tileWrongNotes, R.id.tileExam,
+            R.id.tileOutlineFade, R.id.tileOutlineScan, R.id.tileExtraStudy, R.id.tileWrongNotes, R.id.tileExam,
             R.id.tileProgress, R.id.tileManage, R.id.tileSettings, R.id.tileStudyLoad
         )
         ids.forEach { id ->
@@ -484,6 +503,12 @@ class HomeActivity : BaseActivity() {
     private fun applyDdayQuestRow() {
         val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val row = findViewById<LinearLayout>(R.id.rowDdayQuest)
+        row.clipChildren = false
+        row.clipToPadding = false
+        findViewById<ViewGroup>(R.id.layoutDdayInner).apply {
+            clipChildren = false
+            clipToPadding = false
+        }
         row.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         row.gravity = if (land) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
         val gap = (12 * resources.displayMetrics.density).toInt()
@@ -500,10 +525,11 @@ class HomeActivity : BaseActivity() {
         qlp.topMargin = if (land) 0 else (6 * resources.displayMetrics.density).toInt()
         val tablet = resources.configuration.smallestScreenWidthDp >= 600
         qlp.marginEnd = when {
-            land && tablet -> (116 * resources.displayMetrics.density).toInt()
+            land && tablet -> (148 * resources.displayMetrics.density).toInt()
             land -> (16 * resources.displayMetrics.density).toInt()
             else -> 0
         }
+        quest.translationY = if (land && tablet) -8 * resources.displayMetrics.density else 0f
         quest.minimumWidth = 0
         quest.layoutParams = qlp
         val summary = findViewById<TextView>(R.id.tvHomeQuestSummary)
@@ -519,7 +545,11 @@ class HomeActivity : BaseActivity() {
         summary.maxWidth = if (land) (screen * 0.42f).toInt() else Integer.MAX_VALUE
         summary.ellipsize = android.text.TextUtils.TruncateAt.END
         summary.gravity = Gravity.CENTER
-        val padH = ((if (land) 22 else 10) * resources.displayMetrics.density).toInt()
+        val padH = ((when {
+            land && tablet -> 38
+            land -> 22
+            else -> 10
+        }) * resources.displayMetrics.density).toInt()
         quest.setPadding(padH, quest.paddingTop, padH, quest.paddingBottom)
     }
 
@@ -574,96 +604,175 @@ class HomeActivity : BaseActivity() {
         applyDdayQuestRow()
     }
 
-    private fun bindTileBadge(id: Int, n: Int) {
-        bindStatusBadge(id, done = false, inProgress = false, n = n)
-    }
-
     private fun bindStatusBadge(id: Int, done: Boolean, inProgress: Boolean, n: Int) {
         bindStatusBadge(findViewById(id), done, inProgress, n)
     }
 
     private fun bindHomeStats() {
+        val showAchieve = AppPrefs.showAchievePct(this)
+        val showStable = AppPrefs.showStablePct(this)
+        val pending = FriendCircle.incoming.size
+        val head = findViewById<TextView>(R.id.tvHomeFriendHead)
+        head.text = if (pending > 0) "요청 $pending" else "비교"
+        head.setTextColor(ContextCompat.getColor(this, if (pending > 0) R.color.accent else R.color.text_on_header_muted))
+        findViewById<View>(R.id.tvHomeStatAchieveHead).visibility =
+            if (showAchieve) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tvHomeStatStableHead).visibility =
+            if (showStable) View.VISIBLE else View.GONE
+        applyStatColumnWidths(showAchieve, showStable)
+        val box = findViewById<LinearLayout>(R.id.layoutFriendStatRows)
+        box.removeAllViews()
         val snap = StudyProgressStore.mastery(this)
         val week = SkillPulseStore.weekPctDelta(this)
-        bindHomeStatCell(
-            R.id.cellHomeStatAchieve,
-            R.id.tvHomeStatAchieveValue,
-            AppPrefs.showAchievePct(this),
-            "${snap.fillPct}%"
-        )
-        bindPctDelta(R.id.tvHomeStatAchieveValue, R.id.tvHomeStatAchieveDelta, week.achieve, "%")
-        bindHomeStatCell(
-            R.id.cellHomeStatStable,
-            R.id.tvHomeStatStableValue,
-            AppPrefs.showStablePct(this),
-            "${snap.stablePct}%"
-        )
-        bindPctDelta(R.id.tvHomeStatStableValue, R.id.tvHomeStatStableDelta, week.stable)
-        val newN = StudyWeekStore.last7NewCount(this)
-        bindHomeStatCell(
-            R.id.cellHomeStatNew,
-            R.id.tvHomeStatNewValue,
-            true,
-            "${newN}장"
-        )
-        findViewById<TextView>(R.id.tvHomeStatNewValue).setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (newN > 0) R.color.stat_delta_up else R.color.text_on_header
-            )
-        )
+        val fresh = StudyWeekStore.last7NewCount(this)
         val streak = StudyWeekStore.studyStreak(this)
-        bindHomeStatCell(
-            R.id.cellHomeStatStreak,
-            R.id.tvHomeStatStreakValue,
-            true,
-            "${streak}일"
-        )
-        findViewById<TextView>(R.id.tvHomeStatStreakValue).setTextColor(
-            ContextCompat.getColor(
-                this,
-                if (streak > 0) R.color.stat_delta_up else R.color.text_on_header
-            )
-        )
-    }
-
-    private fun bindHomeStatCell(cellId: Int, valueId: Int, visible: Boolean, value: String) {
-        val cell = findViewById<View>(cellId)
-        if (!visible) {
-            cell.visibility = View.GONE
-            return
+        box.addView(statRow("나", streak, snap.fillPct, snap.stablePct, fresh, showAchieve, showStable, week.achieve, week.stable))
+        FriendCircle.friends.forEach { friend ->
+            box.addView(statRow(FriendCircle.displayName(this, friend), friend.streak, friend.achieve, friend.stable, friend.fresh, showAchieve, showStable, null, null))
         }
-        cell.visibility = View.VISIBLE
-        findViewById<TextView>(valueId).text = value
+        FriendCircle.publish(this)
     }
 
-    private fun bindPctDelta(valueId: Int, deltaId: Int, delta: Int?, suffix: String = "") {
-        val extraTv = findViewById<TextView>(deltaId)
-        extraTv.animate().cancel()
-        extraTv.translationY = 0f
-        extraTv.visibility = View.GONE
-        val value = findViewById<TextView>(valueId)
-        val base = value.text.toString()
-        if (delta == null || delta == 0) return
-        val extra = if (delta > 0) " ↑$delta$suffix" else " ↓${-delta}$suffix"
+    private fun alertFriendRequests() {
+        val pending = FriendCircle.incoming
+        if (pending.isEmpty()) return
+        val ids = pending.map { it.fromUid }.toSet()
+        if (ids == alertedFriendIds) return
+        alertedFriendIds = ids
+        val names = pending.joinToString(", ") { it.name }
+        val message = if (pending.size == 1) {
+            "${names}님이 친구 요청을 보냈어요."
+        } else {
+            "친구 요청이 ${pending.size}개 있어요. $names"
+        }
+        confirmChoice(message, "확인하러 가기") {
+            startActivity(Intent(this, FriendActivity::class.java))
+        }
+    }
+
+    private fun statRow(
+        name: String,
+        streak: Int,
+        achieve: Int,
+        stable: Int,
+        fresh: Int,
+        showAchieve: Boolean,
+        showStable: Boolean,
+        achieveDelta: Int?,
+        stableDelta: Int?
+    ): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(4), 0, 0)
+        val phone = phonePortraitStats()
+        row.addView(statName(name, if (phone) 44 else 64))
+        row.addView(statCell(statText("${streak}일", streak > 0, null, ""), if (phone) 1.02f else 1f))
+        if (showAchieve) {
+            row.addView(statCell(statText("${achieve}%", false, achieveDelta, "%"), if (phone) 1.55f else 1f))
+        }
+        if (showStable) {
+            row.addView(statCell(statText("${stable}%", false, stableDelta, ""), if (phone) 1.36f else 1f))
+        }
+        row.addView(statCell(statText("${fresh}장", fresh > 0, null, ""), if (phone) 0.86f else 1f))
+        return row
+    }
+
+    /** 폰 세로에서는 증가 수치가 있는 달성·안정 칸을 넓힌다. */
+    private fun phonePortraitStats(): Boolean =
+        !isLandscape() && resources.configuration.smallestScreenWidthDp < 600
+
+    private fun applyStatColumnWidths(showAchieve: Boolean, showStable: Boolean) {
+        val phone = phonePortraitStats()
+        val headRow = findViewById<TextView>(R.id.tvHomeFriendHead).parent as LinearLayout
+        val weights = ArrayList<Float>()
+        weights.add(if (phone) 1.02f else 1f)
+        if (showAchieve) weights.add(if (phone) 1.55f else 1f)
+        if (showStable) weights.add(if (phone) 1.36f else 1f)
+        weights.add(if (phone) 0.86f else 1f)
+        var index = 0
+        for (i in 0 until headRow.childCount) {
+            val child = headRow.getChildAt(i) as TextView
+            val lp = child.layoutParams as LinearLayout.LayoutParams
+            child.maxLines = 1
+            child.ellipsize = android.text.TextUtils.TruncateAt.END
+            child.includeFontPadding = false
+            if (child.id == R.id.tvHomeFriendHead) {
+                lp.width = dp(if (phone) 44 else 64)
+                lp.weight = 0f
+                child.textSize = if (phone) 12f else 13f
+            } else if (child.visibility == View.VISIBLE) {
+                lp.width = 0
+                lp.weight = weights[index]
+                index++
+                child.textSize = if (phone) 12f else 13f
+            }
+            child.layoutParams = lp
+        }
+    }
+
+    private fun statName(name: String, widthDp: Int): TextView {
+        val tv = TextView(this)
+        tv.text = name
+        tv.textSize = if (phonePortraitStats()) 13f else 14f
+        tv.maxLines = 1
+        tv.includeFontPadding = false
+        tv.ellipsize = android.text.TextUtils.TruncateAt.END
+        tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_header))
+        tv.setTypeface(tv.typeface, Typeface.BOLD)
+        tv.layoutParams = LinearLayout.LayoutParams(dp(widthDp), LinearLayout.LayoutParams.WRAP_CONTENT)
+        return tv
+    }
+
+    private fun statCell(text: CharSequence, weight: Float): TextView {
+        val tv = TextView(this)
+        tv.text = text
+        tv.gravity = Gravity.CENTER
+        tv.textSize = if (phonePortraitStats()) 13f else 14f
+        tv.maxLines = 1
+        tv.includeFontPadding = false
+        tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_header))
+        tv.setTypeface(tv.typeface, Typeface.BOLD)
+        tv.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
+        return tv
+    }
+
+    private fun statText(base: String, up: Boolean, delta: Int?, suffix: String): CharSequence {
         val color = ContextCompat.getColor(
+            this,
+            if (up) R.color.stat_delta_up else R.color.text_on_header
+        )
+        if (delta == null || delta == 0) {
+            val span = SpannableString(base)
+            span.setSpan(ForegroundColorSpan(color), 0, base.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            return span
+        }
+        val extra = if (delta > 0) " ↑$delta$suffix" else " ↓${-delta}$suffix"
+        val deltaColor = ContextCompat.getColor(
             this,
             if (delta > 0) R.color.stat_delta_up else R.color.stat_delta_down
         )
         val span = SpannableString(base + extra)
-        span.setSpan(
-            ForegroundColorSpan(color),
-            base.length,
-            span.length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        value.setText(span, TextView.BufferType.SPANNABLE)
+        span.setSpan(ForegroundColorSpan(color), 0, base.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        span.setSpan(ForegroundColorSpan(deltaColor), base.length, span.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return span
     }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
 
     private fun goToSubjectSelect(purpose: String) {
         val intent = Intent(this, SubjectSelectActivity::class.java)
         intent.putExtra(EXTRA_PURPOSE, purpose)
         startActivity(intent)
+    }
+
+    private fun switchHomeTabByDrag(dx: Float, dy: Float): Boolean {
+        val min = 72f * resources.displayMetrics.density
+        if (abs(dx) < min || abs(dx) < abs(dy) * 1.15f) return false
+        val next = if (dx < 0) tabIndex + 1 else tabIndex - 1
+        if (next !in tabKeys.indices) return false
+        showHomeTab(tabKeys[next], animate = true)
+        return true
     }
 
     private inner class HomeSwipeListener : GestureDetector.SimpleOnGestureListener() {
@@ -674,15 +783,8 @@ class HomeActivity : BaseActivity() {
             velocityY: Float
         ): Boolean {
             if (e1 == null) return false
-            val dx = e2.x - e1.x
-            val dy = e2.y - e1.y
-            val min = 72f * resources.displayMetrics.density
-            if (abs(dx) < min || abs(dx) < abs(dy) * 1.15f) return false
             if (abs(velocityX) < 380) return false
-            val next = if (dx < 0) tabIndex + 1 else tabIndex - 1
-            if (next !in tabKeys.indices) return false
-            showHomeTab(tabKeys[next], animate = true)
-            return true
+            return switchHomeTabByDrag(e2.x - e1.x, e2.y - e1.y)
         }
     }
 }

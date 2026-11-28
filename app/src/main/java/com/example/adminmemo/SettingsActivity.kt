@@ -17,6 +17,7 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.lifecycle.lifecycleScope
@@ -55,21 +56,51 @@ class SettingsActivity : BaseActivity() {
         setupDdaySection()
         setupMasterySection()
         setupKeepScreenSection()
+        setupMissPeekSection()
+        arrangeSettingsColumns()
         findViewById<Button>(R.id.btnTtsSettings).setOnClickListener { TtsVoiceUi.open(this) }
+    }
 
-        findViewById<Button>(R.id.btnApplySettings).setOnClickListener {
-            AppPrefs.setFontScale(this, fontScales[findViewById<SeekBar>(R.id.seekFontScale).progress])
-            AppPrefs.setWidgetColor(this, selectedWidgetColor)
-            AppPrefs.setWidgetOpacity(this, 100 - findViewById<SeekBar>(R.id.seekWidgetOpacity).progress)
-            AppPrefs.setWidgetFontScale(this, widgetFontScales[findViewById<SeekBar>(R.id.seekWidgetFont).progress])
-            AppPrefs.setGeminiApiKey(this, findViewById<EditText>(R.id.etGeminiKey).text.toString().trim())
-            AppPrefs.setKeepScreenMinutes(this, findViewById<SeekBar>(R.id.seekKeepScreen).progress)
-            android.appwidget.AppWidgetManager.getInstance(this).let { mgr ->
-                val ids = mgr.getAppWidgetIds(android.content.ComponentName(this, CardWidgetProvider::class.java))
-                ids.forEach { CardWidgetProvider.updateWidget(this, mgr, it) }
-            }
-            recreate()
+    override fun onPause() {
+        saveGeminiKey()
+        super.onPause()
+    }
+
+    private fun arrangeSettingsColumns() {
+        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val tablet = resources.configuration.smallestScreenWidthDp >= 600
+        if (!land || !tablet) return
+        val split = findViewById<LinearLayout>(R.id.layoutSettingsSplit)
+        split.orientation = LinearLayout.HORIZONTAL
+        val gap = (8 * resources.displayMetrics.density).toInt()
+        val left = findViewById<LinearLayout>(R.id.layoutSettingsLeft)
+        val right = findViewById<LinearLayout>(R.id.layoutSettingsRight)
+        left.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = gap
         }
+        right.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = gap
+        }
+    }
+
+    private fun saveGeminiKey() {
+        val key = findViewById<EditText>(R.id.etGeminiKey).text.toString().trim()
+        if (key == AppPrefs.getGeminiApiKey(this)) return
+        AppPrefs.setGeminiApiKey(this, key)
+    }
+
+    private fun refreshWidgets() {
+        val mgr = android.appwidget.AppWidgetManager.getInstance(this)
+        val ids = mgr.getAppWidgetIds(android.content.ComponentName(this, CardWidgetProvider::class.java))
+        ids.forEach { CardWidgetProvider.updateWidget(this, mgr, it) }
+    }
+
+    private fun saveWidget() {
+        AppPrefs.setWidgetColor(this, selectedWidgetColor)
+        AppPrefs.setWidgetOpacity(this, 100 - findViewById<SeekBar>(R.id.seekWidgetOpacity).progress)
+        val fontIdx = findViewById<SeekBar>(R.id.seekWidgetFont).progress.coerceIn(0, widgetFontScales.lastIndex)
+        AppPrefs.setWidgetFontScale(this, widgetFontScales[fontIdx])
+        refreshWidgets()
     }
 
     private fun setupThemeSection() {
@@ -85,7 +116,15 @@ class SettingsActivity : BaseActivity() {
                 R.id.rbThemeDark -> "dark"
                 else -> "system"
             }
+            if (mode == AppPrefs.getThemeMode(this)) return@setOnCheckedChangeListener
             AppPrefs.setThemeMode(this, mode)
+            AppCompatDelegate.setDefaultNightMode(
+                when (mode) {
+                    "light" -> AppCompatDelegate.MODE_NIGHT_NO
+                    "dark" -> AppCompatDelegate.MODE_NIGHT_YES
+                    else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                }
+            )
         }
     }
 
@@ -103,7 +142,7 @@ class SettingsActivity : BaseActivity() {
         fun applyPreview(idx: Int) {
             val i = idx.coerceIn(0, fontScales.lastIndex)
             preview.textSize = 16f * fontScales[i]
-            label.text = "${fontScaleNames[i]}  (${String.format("%.2f", fontScales[i])}배)"
+            label.text = fontScaleNames[i]
         }
         applyPreview(currentIdx)
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -111,7 +150,13 @@ class SettingsActivity : BaseActivity() {
                 applyPreview(progress)
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                val idx = seek.progress.coerceIn(0, fontScales.lastIndex)
+                val scale = fontScales[idx]
+                if (AppPrefs.getFontScale(this@SettingsActivity) == scale) return
+                AppPrefs.setFontScale(this@SettingsActivity, scale)
+                recreate()
+            }
         })
     }
 
@@ -142,6 +187,7 @@ class SettingsActivity : BaseActivity() {
                 selectedWidgetColor = colorRgb
                 updateWidgetPreview()
                 refreshSwatchBorders()
+                saveWidget()
             }
             row.addView(swatch)
             colorButtons.add(swatch)
@@ -152,7 +198,7 @@ class SettingsActivity : BaseActivity() {
         seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) { updateWidgetPreview() }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveWidget() }
         })
 
         val seekWidgetFont = findViewById<SeekBar>(R.id.seekWidgetFont)
@@ -160,10 +206,10 @@ class SettingsActivity : BaseActivity() {
         seekWidgetFont.progress = nearestScaleIndex(widgetFontScales, AppPrefs.getWidgetFontScale(this))
         seekWidgetFont.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                widgetPreviewText.textSize = 13f * widgetFontScales[progress]
+                widgetPreviewText.textSize = 13f * widgetFontScales[progress.coerceIn(0, widgetFontScales.lastIndex)]
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) { saveWidget() }
         })
 
         updateWidgetPreview()
@@ -201,6 +247,9 @@ class SettingsActivity : BaseActivity() {
         refreshAccountUi()
         applyPortraitAccountBtnHeights()
         findViewById<Button>(R.id.btnGoogleLogin).setOnClickListener { startGoogleLogin() }
+        findViewById<Button>(R.id.btnFriends).setOnClickListener {
+            startActivity(Intent(this, FriendActivity::class.java))
+        }
         findViewById<Button>(R.id.btnGoogleLogout).setOnClickListener {
             confirmChoice("이 기기에서 로그아웃할까요? 공부는 기기에 남아 있고, 클라우드 합치기는 멈춥니다.", "로그아웃") {
                 startGoogleLogout()
@@ -241,7 +290,7 @@ class SettingsActivity : BaseActivity() {
         seek.max = AppPrefs.KEEP_SCREEN_MIN_MAX
         seek.progress = AppPrefs.getKeepScreenMinutes(this)
         fun applyLabel(minutes: Int) {
-            label.text = if (minutes <= 0) "시스템 절전 따름" else "${minutes}분"
+            label.text = if (minutes <= 0) "휴대폰 기본값" else "${minutes}분 동안 켜 둠"
         }
         applyLabel(seek.progress)
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -257,6 +306,26 @@ class SettingsActivity : BaseActivity() {
         })
     }
 
+    private fun setupMissPeekSection() {
+        val seek = findViewById<SeekBar>(R.id.seekMissPeek)
+        val label = findViewById<TextView>(R.id.tvMissPeekLabel)
+        seek.max = AppPrefs.MISS_PEEK_SEC_MAX - AppPrefs.MISS_PEEK_SEC_MIN
+        seek.progress = AppPrefs.getMissPeekCooldownSec(this) - AppPrefs.MISS_PEEK_SEC_MIN
+        fun applyLabel(seconds: Int) {
+            label.text = "${seconds}초"
+        }
+        applyLabel(seek.progress + AppPrefs.MISS_PEEK_SEC_MIN)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val seconds = progress + AppPrefs.MISS_PEEK_SEC_MIN
+                applyLabel(seconds)
+                if (fromUser) AppPrefs.setMissPeekCooldownSec(this@SettingsActivity, seconds)
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+    }
+
     private fun refreshExamDateLabel() {
         val d1 = AppPrefs.getExam1DateMillis(this)
         val d2 = AppPrefs.getExam2DateMillis(this)
@@ -266,9 +335,9 @@ class SettingsActivity : BaseActivity() {
             "1차  ${DateFormatters.dateOnly(d1)}  ·  ${DdayCalculator.ddayToken(d1)}"
         }
         findViewById<TextView>(R.id.tvExamDate2Picked).text = if (d2 <= 0L) {
-            "2차 시험일을 아직 정하지 않았어요"
+            "시험일을 정하면 홈에 D-day가 나와요"
         } else {
-            "2차  ${DateFormatters.dateOnly(d2)}  ·  ${DdayCalculator.ddayToken(d2)}"
+            "${DateFormatters.dateOnly(d2)}  ·  ${DdayCalculator.ddayToken(d2)}"
         }
     }
 
@@ -285,7 +354,7 @@ class SettingsActivity : BaseActivity() {
                 if (round == 1) AppPrefs.setExam1DateMillis(this, picked.timeInMillis)
                 else AppPrefs.setExam2DateMillis(this, picked.timeInMillis)
                 refreshExamDateLabel()
-                Toast.makeText(this, "${round}차 시험일을 저장했어요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "시험일을 저장했어요", Toast.LENGTH_SHORT).show()
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -301,14 +370,14 @@ class SettingsActivity : BaseActivity() {
         val btnPush = findViewById<Button>(R.id.btnContentPush)
         val btnPull = findViewById<Button>(R.id.btnContentPull)
         if (user == null) {
-            tv.text = "로그인되어 있지 않아요"
+            tv.text = "아직 로그인하지 않았어요"
             btnLogin.visibility = View.VISIBLE
             btnLogout.visibility = View.GONE
             btnPush.visibility = View.GONE
             btnPull.visibility = View.GONE
         } else {
             val name = user.email ?: user.displayName ?: "Google 계정"
-            tv.text = "로그인됨 · $name"
+            tv.text = "로그인 중  ·  $name"
             btnLogin.visibility = View.GONE
             btnLogout.visibility = View.VISIBLE
             btnPush.visibility = View.VISIBLE

@@ -57,14 +57,21 @@ object DailyQuestStore {
 
     private fun file(context: Context) = File(context.filesDir, FILE)
 
-    private fun read(context: Context): QuestBook {
+    private fun read(context: Context): QuestBook = ProgressGate.run {
         val today = TodayTtsStore.todayKey()
         cached?.let { book ->
             if (TodayTtsStore.canonKey(book.date) == today) {
-                if (reclaimTodayQuests(context, book, today)) writeFile(context, book, notify = false)
+                val moved = reclaimTodayQuests(context, book, today)
+                val closed = closeQuestsFinishedEarlier(context, book)
+                val dropped = dropYesterdayStudyFromToday(context, book)
+                val stale = dropStaleDoneQuests(book, today)
+                if (moved || closed || dropped || stale) writeFile(context, book, notify = false)
                 return book
             }
             val rolled = roll(context, book)
+            closeQuestsFinishedEarlier(context, rolled)
+            dropYesterdayStudyFromToday(context, rolled)
+            dropStaleDoneQuests(rolled, today)
             writeFile(context, rolled, notify = false)
             return rolled
         }
@@ -83,8 +90,39 @@ object DailyQuestStore {
         cached = book
         val ready = if (TodayTtsStore.canonKey(book.date) != today) roll(context, book) else book
         val moved = reclaimTodayQuests(context, ready, today)
-        if (ready !== book || moved) writeFile(context, ready, notify = false)
+        val closed = closeQuestsFinishedEarlier(context, ready)
+        val dropped = dropYesterdayStudyFromToday(context, ready)
+        val stale = dropStaleDoneQuests(ready, today)
+        if (ready !== book || moved || closed || dropped || stale) writeFile(context, ready, notify = false)
         return ready
+    }
+
+    private fun staleDoneQuest(q: DailyQuest, today: String): Boolean {
+        if (!q.done) return false
+        val dated = TodayTtsStore.canonKey(q.date)
+        return dated.isNotBlank() && dated < today
+    }
+
+    /** 지난날에 이미 끝낸 퀘스트가 오늘 목록에 체크된 채로 다시 들어오지 않게 한다. */
+    private fun dropStaleDoneQuests(book: QuestBook, today: String): Boolean {
+        if (TodayTtsStore.canonKey(book.date) != today) return false
+        val oldIds = book.days
+            .filter { (k, _) ->
+                val key = TodayTtsStore.canonKey(k)
+                key.isNotBlank() && key < today
+            }
+            .values
+            .flatMap { it.quests.orEmpty() }
+            .map { it.id }
+            .filter { it.isNotBlank() }
+            .toSet()
+        val before = book.quests.map { it.id }
+        book.quests.removeAll { q ->
+            if (!q.done) return@removeAll false
+            val dated = TodayTtsStore.canonKey(q.date)
+            (dated.isNotBlank() && dated < today) || (q.id.isNotBlank() && q.id in oldIds)
+        }
+        return book.quests.map { it.id } != before
     }
 
     private fun normalize(book: QuestBook) {
@@ -132,18 +170,22 @@ object DailyQuestStore {
             book.gradedIds.isNotEmpty() ||
             RecallStore.exportTodayMarks(context).isNotEmpty() ||
             StudyWeekStore.dayRecalled(context, today).isNotEmpty()
-        val recent = setOf(today, prev)
-        val fromSnaps = (listOfNotNull(book.days[today], book.days[prev]) +
-            book.days.values.filter { TodayTtsStore.canonKey(it.date) in recent })
+        val fromSnaps = (listOfNotNull(book.days[today]) +
+            book.days.values.filter { TodayTtsStore.canonKey(it.date) == today })
             .flatMap { it.quests }
         val todayWasEmpty = book.quests.isEmpty()
+        val finishedKeys = (fromSnaps + book.days[prev]?.quests.orEmpty())
+            .filter { it.done && it.cardId.isNotBlank() }
+            .map { it.type + "|" + it.cardId }
+            .toSet()
         val keepBacklog = mutableListOf<DailyQuest>()
         book.backlog.forEach { q ->
             val dated = TodayTtsStore.canonKey(q.date)
             val fromToday = dated == today || (dated.isBlank() && recalledToday)
             val fromRecentSnap = recalledToday && todayWasEmpty &&
                 fromSnaps.any { it.type == q.type && it.cardId == q.cardId }
-            if (!q.done && (fromToday || fromRecentSnap)) take(q)
+            val alreadyFinished = (q.type + "|" + q.cardId) in finishedKeys
+            if (!q.done && !alreadyFinished && (fromToday || fromRecentSnap)) take(q)
             else keepBacklog.add(q)
         }
         book.backlog = keepBacklog
@@ -209,7 +251,7 @@ object DailyQuestStore {
         writeFile(context, book, notify = true)
     }
 
-    private fun writeFile(context: Context, book: QuestBook, notify: Boolean) {
+    private fun writeFile(context: Context, book: QuestBook, notify: Boolean) = ProgressGate.run {
         snapshot(book)
         cached = book
         file(context).writeText(gson.toJson(book), Charsets.UTF_8)
@@ -224,7 +266,8 @@ object DailyQuestStore {
         val book = read(context)
         val today = TodayTtsStore.todayKey()
         if (book.recallDone || book.days[today]?.recallDone == true) return true
-        if (!RecallSessionStore.completedToday(context)) return false
+        val hadWork = book.quests.isNotEmpty() || book.gradedIds.isNotEmpty()
+        if (!hadWork && !RecallSessionStore.completedToday(context)) return false
         book.recallDone = true
         book.days[today]?.recallDone = true
         writeFile(context, book, notify = false)
@@ -251,18 +294,20 @@ object DailyQuestStore {
         return book.recallDone || book.days.values.any { it.recallDone }
     }
 
-    fun todayQuests(context: Context): List<DailyQuest> = read(context).quests
+    fun todayQuests(context: Context): List<DailyQuest> = ProgressGate.run {
+        read(context).quests.toList()
+    }
 
     fun openQuests(context: Context): List<DailyQuest> = todayQuests(context).filter { !it.done }
 
-    fun backlog(context: Context): List<DailyQuest> = read(context).backlog.filter { !it.done }
+    fun backlog(context: Context): List<DailyQuest> = ProgressGate.run {
+        read(context).backlog.filter { !it.done }
+    }
 
-    fun daySnap(context: Context, date: String): QuestDaySnap? {
+    fun daySnap(context: Context, date: String): QuestDaySnap? = ProgressGate.run {
         val key = TodayTtsStore.canonKey(date)
         val book = read(context)
-        if (key == TodayTtsStore.canonKey(book.date) || key == TodayTtsStore.todayKey()) {
-            return todaySnap(book)
-        }
+        if (key == TodayTtsStore.canonKey(book.date)) return todaySnap(book)
         return book.days[key]
     }
 
@@ -346,13 +391,13 @@ object DailyQuestStore {
     }
 
     fun pickQuest(old: DailyQuest, incoming: DailyQuest, preferFresh: Boolean): DailyQuest {
-        if (old.id == incoming.id) {
-            return if (incoming.progress > old.progress) incoming.copy() else old
+        if (incoming.progress != old.progress) {
+            return if (incoming.progress > old.progress) incoming.copy() else old.copy()
         }
-        if (preferFresh && old.done != incoming.done) {
-            return if (incoming.done) old.copy() else incoming.copy()
+        if (old.done != incoming.done) {
+            return if (old.done) old.copy() else incoming.copy()
         }
-        return if (incoming.progress > old.progress) incoming.copy() else old
+        return old.copy()
     }
 
     fun overlayToday(
@@ -361,25 +406,31 @@ object DailyQuestStore {
         recallDone: Boolean,
         gradedIds: Collection<String>,
         quests: List<DailyQuest>
-    ) {
+    ) = ProgressGate.run {
         if (date.isBlank()) return
         val book = read(context)
-        fun mergeQuests(into: MutableList<DailyQuest>, liveToday: Boolean) {
-            val merged = mergeQuestLists(listOf(into, quests), preferFresh = liveToday)
+        val today = TodayTtsStore.todayKey()
+        fun mergeQuests(into: MutableList<DailyQuest>, extra: List<DailyQuest>, liveToday: Boolean) {
+            val merged = mergeQuestLists(listOf(into, extra), preferFresh = liveToday)
             into.clear()
             into.addAll(merged)
         }
-        if (TodayTtsStore.canonKey(date) == TodayTtsStore.todayKey()) {
+        if (TodayTtsStore.canonKey(date) == today) {
             if (recallDone && !RecallSessionStore.openToday(context)) book.recallDone = true
             gradedIds.forEach { id -> if (id.isNotBlank() && id !in book.gradedIds) book.gradedIds.add(id) }
-            mergeQuests(book.quests, liveToday = true)
+            mergeQuests(
+                book.quests,
+                quests.filterNot { staleDoneQuest(it, today) },
+                liveToday = true
+            )
+            dropStaleDoneQuests(book, today)
             writeFile(context, book, notify = false)
             return
         }
         val snap = book.days[date] ?: QuestDaySnap(date = date)
         if (recallDone) snap.recallDone = true
         snap.gradedIds = (snap.gradedIds + gradedIds).distinct().toMutableList()
-        mergeQuests(snap.quests, liveToday = false)
+        mergeQuests(snap.quests, quests, liveToday = false)
         book.days[date] = snap
         writeFile(context, book, notify = false)
     }
@@ -404,12 +455,13 @@ object DailyQuestStore {
         else -> "제목만 보고 목차·문장"
     }
 
-    fun bump(context: Context, questId: String, by: Int = 1): DailyQuest? {
+    fun bump(context: Context, questId: String, by: Int = 1): DailyQuest? = ProgressGate.run {
         val book = read(context)
         val q = book.quests.firstOrNull { it.id == questId }
             ?: book.backlog.firstOrNull { it.id == questId }
             ?: return null
         q.progress = (q.progress + by).coerceAtMost(q.target)
+        if (q.done) closeSameCard(book, q)
         write(context, book)
         return q
     }
@@ -420,7 +472,72 @@ object DailyQuestStore {
             ?: book.backlog.firstOrNull { it.id == questId }
             ?: return
         q.progress = if (done) q.target else 0
+        if (q.done) closeSameCard(book, q)
         write(context, book)
+    }
+
+    /** 같은 장을 끝냈으면 오늘 목록과 밀린 목록의 남은 복사본도 닫는다. */
+    private fun closeSameCard(book: QuestBook, doneQuest: DailyQuest) {
+        if (doneQuest.cardId.isBlank()) return
+        val key = doneQuest.type + "|" + doneQuest.cardId
+        fun close(list: MutableList<DailyQuest>) {
+            list.forEach { other ->
+                if (!other.done && other.type + "|" + other.cardId == key) {
+                    other.progress = other.target.coerceAtLeast(1)
+                }
+            }
+        }
+        close(book.quests)
+        close(book.backlog)
+    }
+
+    /**
+     * 이미 끝낸 장이 진행 0인 복사본으로 남아 있으면 닫는다.
+     * 그 뒤에 다시 틀린 장은 lastWeakAt이 더 새로워서 그대로 둔다.
+     */
+    private fun closeQuestsFinishedEarlier(context: Context, book: QuestBook): Boolean {
+        val finishedOn = mutableMapOf<String, String>()
+        fun note(q: DailyQuest, fallback: String) {
+            if (!q.done || q.cardId.isBlank()) return
+            val key = q.type + "|" + q.cardId
+            val date = TodayTtsStore.canonKey(q.date.ifBlank { fallback })
+            if (date.isBlank()) return
+            val prev = finishedOn[key]
+            if (prev == null || date > prev) finishedOn[key] = date
+        }
+        book.days.forEach { (k, snap) ->
+            val fallback = snap.date.ifBlank { k }
+            snap.quests.orEmpty().forEach { note(it, fallback) }
+        }
+        book.quests.forEach { note(it, book.date) }
+        if (finishedOn.isEmpty()) return false
+        var changed = false
+        fun closeIfStale(q: DailyQuest) {
+            if (q.done || q.cardId.isBlank()) return
+            val finished = finishedOn[q.type + "|" + q.cardId] ?: return
+            val weak = RecallStore.lastWeakAt(context, q.cardId)
+            if (weak > TodayTtsStore.endMillisOfKey(finished)) return
+            q.progress = q.target.coerceAtLeast(1)
+            changed = true
+        }
+        book.quests.forEach(::closeIfStale)
+        book.backlog.forEach(::closeIfStale)
+        return changed
+    }
+
+    /** 어제 학습한 장과 '어제 미흡' 복습은 오늘 퀘스트에 두지 않는다. */
+    private fun dropYesterdayStudyFromToday(context: Context, book: QuestBook): Boolean {
+        val today = TodayTtsStore.todayKey()
+        if (TodayTtsStore.canonKey(book.date) != today) return false
+        val yesterday = StudyWeekStore.dayRecalled(context, TodayTtsStore.previousKey(today)).toSet()
+        val todayIds = StudyWeekStore.dayRecalled(context, today).toSet() + book.gradedIds
+        val before = book.quests.map { it.id }
+        book.quests.removeAll { q ->
+            !q.done &&
+                !q.hint.contains("모의고사") &&
+                (q.hint.contains("어제 미흡") || (q.cardId in yesterday && q.cardId !in todayIds))
+        }
+        return book.quests.map { it.id } != before
     }
 
     fun markListenDone(context: Context) {
@@ -495,7 +612,7 @@ object DailyQuestStore {
         else -> "제목만 보고 목차·문장"
     }
 
-    fun addDueCurveQuests(context: Context) {
+    fun addDueCurveQuests(context: Context) = ProgressGate.run {
         if (RecallSessionStore.openToday(context)) return
         val book = read(context)
         if (!book.recallDone) return
@@ -883,6 +1000,7 @@ object DailyQuestStore {
         val graded = linkedSetOf<String>()
         val quests = linkedMapOf<String, DailyQuest>()
         fun takeQuest(q: DailyQuest) {
+            if (staleDoneQuest(q, today)) return
             val key = q.type + "|" + q.cardId
             val old = quests[key]
             quests[key] = if (old == null) q.copy() else pickQuest(old, q, preferFresh = true)
@@ -907,26 +1025,8 @@ object DailyQuestStore {
         val gradedB = todayGradedOf(b)
         graded.addAll(gradedA)
         graded.addAll(gradedB)
-        val questsA = todayQuestsOf(a)
-        val questsB = todayQuestsOf(b)
-        val primary = when {
-            gradedA.size > gradedB.size -> a
-            gradedB.size > gradedA.size -> b
-            sessionOpen && questsA.size != questsB.size ->
-                if (questsA.size <= questsB.size) a else b
-            else -> null
-        }
-        if (primary == null) {
-            todayQuestsOf(a).forEach(::takeQuest)
-            todayQuestsOf(b).forEach(::takeQuest)
-        } else {
-            val secondary = if (primary === a) b else a
-            todayQuestsOf(primary).forEach(::takeQuest)
-            todayQuestsOf(secondary).forEach { q ->
-                val key = q.type + "|" + q.cardId
-                if (key in quests) takeQuest(q)
-            }
-        }
+        todayQuestsOf(a).forEach(::takeQuest)
+        todayQuestsOf(b).forEach(::takeQuest)
         val recallDone = if (sessionOpen) false else todayDoneOf(a) || todayDoneOf(b)
         days[today] = QuestDaySnap(
             date = today,

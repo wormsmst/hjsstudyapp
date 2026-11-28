@@ -73,9 +73,21 @@ class ContentStudyListActivity : BaseActivity() {
                         val sub = canonicalizeSubject(it.subject)
                         if (ago.isBlank()) sub else "$sub  ·  $ago"
                     }
-                    outlineMode -> StudyProgressStore.topicStudyLabel(
-                        this, it.subject, it.topicTitle
-                    )
+                    outlineMode -> {
+                        val label = StudyProgressStore.topicStudyLabel(
+                            this, it.subject, it.topicTitle
+                        )
+                        val snap = OutlineFadeSessionStore.load(this)
+                        val here = snap != null &&
+                            OutlineFadeSessionStore.unfinished(snap) &&
+                            OutlineFadeSessionStore.isToday(snap) &&
+                            snap.queueIds.getOrNull(snap.index) == it.id
+                        if (here) {
+                            if (label.isBlank()) "계속하기" else "계속하기  ·  $label"
+                        } else {
+                            label
+                        }
+                    }
                     else -> {
                         if (it.mnemonic.isNotBlank()) "두문자: ${it.mnemonic}" else ""
                     }

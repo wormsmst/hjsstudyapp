@@ -8,11 +8,11 @@ data class OutlineNode(
     val children: MutableList<OutlineNode> = mutableListOf()
 )
 
-private val OUTLINE_MAJOR_RE = Regex("^(\\d+\\.\\s)(.*)")
-private val OUTLINE_SUB1_RE = Regex("^(\\d+\\)\\s)(.*)")
-private val OUTLINE_SUB2_RE = Regex("^(\\(\\d+\\)\\s)(.*)")
+private val OUTLINE_MAJOR_RE = Regex("^(\\d+\\.)(?:\\s+|(?=[가-힣「(]))(.*)")
+private val OUTLINE_SUB1_RE = Regex("^(\\d+\\))(?:\\s+|(?=[가-힣「(]))(.*)")
+private val OUTLINE_SUB2_RE = Regex("^(\\(\\d+\\))(?:\\s+|(?=[가-힣「(]))(.*)")
 private val OUTLINE_SUB3_RE = Regex("^([①②③④⑤⑥⑦⑧⑨⑩]|[-·])\\s?(.*)")
-private val OUTLINE_ROMAN_RE = Regex("^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+[\\.．]\\s)(.*)")
+private val OUTLINE_ROMAN_RE = Regex("^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+[\\.．])(?:\\s+|(?=[가-힣「(]))(.*)")
 
 private fun outlineHeadingContent(line: String): String? {
     for (re in listOf(OUTLINE_MAJOR_RE, OUTLINE_SUB1_RE, OUTLINE_SUB2_RE, OUTLINE_SUB3_RE, OUTLINE_ROMAN_RE)) {
@@ -25,6 +25,26 @@ private fun outlineHeadingContent(line: String): String? {
 /** 목차 줄에서 번호 마커를 뺀 제목. */
 fun outlineHeadingText(line: String): String =
     outlineHeadingContent(line.trim()) ?: line.trim()
+
+/** 목차와 목차 사이의 빈 줄을 없앤다. 설명 문단 사이 빈 줄은 둔다. */
+fun squeezeOutlineHeadingGaps(text: String): String {
+    val lines = normalizeNewlines(text).split('\n')
+    val kept = mutableListOf<String>()
+    for (line in lines) {
+        if (line.isBlank()) {
+            kept.add("")
+            continue
+        }
+        val curHead = outlineMarkerOf(line.trim()) != "□"
+        while (curHead && kept.isNotEmpty() && kept.last().isBlank()) {
+            val prev = kept.dropLastWhile { it.isBlank() }.lastOrNull()?.trim().orEmpty()
+            val prevHead = prev.isNotBlank() && outlineMarkerOf(prev) != "□"
+            if (prevHead) kept.removeAt(kept.lastIndex) else break
+        }
+        kept.add(line.trimEnd())
+    }
+    return kept.joinToString("\n")
+}
 
 /** 목차 줄에서 숫자 마커만 뽑는다. 예: "1. 의의" → "1." */
 fun outlineMarkerOf(line: String): String {
@@ -344,21 +364,11 @@ fun extractGradePunchline(body: String, heading: String, extra: String = ""): St
     return clipPunch(stripped.ifBlank { first }, 40)
 }
 
-private val PUNCH_NO_JOIN = setOf(
-    "없는", "있는", "없다", "있다", "위한", "대한", "따라", "통해", "경우", "때", "등", "및", "또는"
-)
-
-/** PDF 줄바꿈으로 쪼개진 '해 제권' → '해제권'. '수 없는'은 그대로. */
-private fun joinBrokenHangul(text: String): String {
-    val joined = text.split('\n').joinToString(" ") { it.trim() }
+/** 줄바꿈만 공백으로 맞춘다. 본문의 띄어쓰기는 그대로 둔다. */
+private fun joinBrokenHangul(text: String): String =
+    text.split('\n').joinToString(" ") { it.trim() }
         .replace(Regex("\\s+"), " ")
         .trim()
-    return joined.replace(Regex("(?<=^| )([가-힣]) ([가-힣]+)")) { m ->
-        val a = m.groupValues[1]
-        val b = m.groupValues[2]
-        if (b in PUNCH_NO_JOIN) "$a $b" else a + b
-    }
-}
 
 private fun punchSentences(src: String): List<String> =
     src.split(Regex("(?<=다\\.)\\s+|(?<=요\\.)\\s+|(?<=것\\.)\\s+|(?<=것이다\\.)\\s+"))
@@ -407,6 +417,35 @@ private fun spacedGenericHead(word: String): String {
 fun hasOutlineTree(text: String): Boolean =
     parseOutline(text).any { it.level >= 0 }
 
+data class OutlineScanLine(
+    val level: Int,
+    val text: String
+)
+
+/** 빠른 훑기용. 대목차·중목차만 남기고 본문은 뺀다. */
+fun outlineScanLines(roots: List<OutlineNode>, maxLevel: Int = 1): List<OutlineScanLine> {
+    val out = mutableListOf<OutlineScanLine>()
+    fun walk(node: OutlineNode) {
+        if (node.level < 0 || node.level > maxLevel) return
+        val label = node.label.trim()
+        if (label.isNotBlank()) out.add(OutlineScanLine(node.level, label))
+        if (node.level < maxLevel) node.children.forEach(::walk)
+    }
+    roots.forEach(::walk)
+    return out
+}
+
+fun scanQueue(context: android.content.Context, subject: String): List<Card> {
+    val want = canonicalizeSubject(subject)
+    return sortConceptCards(
+        context,
+        CardStore.getAllCards(context).filter {
+            it.type == "concept" && canonicalizeSubject(it.subject) == want
+        },
+        subject
+    )
+}
+
 fun outlineDepth(roots: List<OutlineNode>): Int {
     var depth = -1
     fun walk(node: OutlineNode) {
@@ -453,7 +492,6 @@ private fun nodePeekText(node: OutlineNode): String {
         val body = n.bodyText.trim()
         val kids = n.children
             .filter { it.level >= 0 && it.label.isNotBlank() }
-            .take(8)
             .map { block(it, depth + 1) }
             .filter { it.isNotBlank() }
         return buildString {
@@ -463,8 +501,8 @@ private fun nodePeekText(node: OutlineNode): String {
                 append(body)
             }
             if (kids.isNotEmpty()) {
-                append("\n\n")
-                append(kids.joinToString("\n\n"))
+                append('\n')
+                append(kids.joinToString("\n"))
             }
         }.trim()
     }
@@ -503,7 +541,7 @@ fun outlineRecallItems(card: Card): List<RecallCheckItem> {
             RecallCheckItem(
                 heading,
                 listOf(hint),
-                clipPeek(nodePeekText(node)),
+                nodePeekText(node),
                 allowGap = hasBody,
                 level = node.level
             )
@@ -515,9 +553,19 @@ fun outlineRecallItems(card: Card): List<RecallCheckItem> {
         val mnemo = card.mnemonic.trim()
         out.add(RecallCheckItem("두문자  $mnemo", listOf(mnemo), clipPeek(mnemo)))
     }
-    return attachDescendantCounts(
-        out.distinctBy { "${it.level}\u0000${it.heading}" }.take(30)
-    )
+    if (out.isEmpty()) {
+        val title = card.topicTitle.ifBlank { card.title }.ifBlank { "이 장" }
+        val body = card.back.trim()
+        out.add(
+            RecallCheckItem(
+                title,
+                emptyList(),
+                clipPeek(body.ifBlank { title }),
+                allowGap = body.isNotBlank()
+            )
+        )
+    }
+    return attachDescendantCounts(out)
 }
 
 private fun attachDescendantCounts(items: List<RecallCheckItem>): List<RecallCheckItem> =

@@ -12,6 +12,8 @@ private data class StudyLoadBook(
     var complyPct: Int = 100,
     var recallTarget: Int = 5,
     var newPerDay: Int? = null,
+    var todayOverrideDate: String = "",
+    var todayOverrideCards: Int? = null,
     var updatedAt: Long = 0L
 )
 
@@ -33,6 +35,7 @@ object StudyLoadStore {
     private const val KEY_CARDS_PER_HALF = "cards_per_half"
     const val STEP_MIN = 30
     const val MAX_MIN = 12 * 60
+    const val TODAY_OVERRIDE_MAX = 60
     private const val DEFAULT_CARDS = 3
     private const val DEFAULT_WEEKDAY_MIN = 120
     private const val DEFAULT_WEEKEND_MIN = 180
@@ -155,11 +158,54 @@ object StudyLoadStore {
     fun todayMinutes(context: Context, now: Long = System.currentTimeMillis()): Int =
         minutesFor(context, dowAt(now))
 
-    fun todayCards(context: Context, now: Long = System.currentTimeMillis()): Int {
+    fun plannedTodayCards(context: Context, now: Long = System.currentTimeMillis()): Int {
         val blocks = todayMinutes(context, now) / STEP_MIN
         if (blocks <= 0) return 0
         return blocks * cardsPerHalfHour(context)
     }
+
+    fun todayOverrideMax(context: Context): Int {
+        val plan = plannedTodayCards(context)
+        return maxOf(plan * 2, cardsPerHalfHour(context) * 8, 20).coerceAtMost(TODAY_OVERRIDE_MAX)
+    }
+
+    fun hasTodayOverride(context: Context): Boolean {
+        val book = read(context)
+        return book.todayOverrideDate == TodayTtsStore.todayKey() && book.todayOverrideCards != null
+    }
+
+    fun todayCards(context: Context, now: Long = System.currentTimeMillis()): Int {
+        val book = read(context)
+        val over = book.todayOverrideCards
+        if (book.todayOverrideDate == TodayTtsStore.todayKey() && over != null) {
+            return over.coerceIn(0, todayOverrideMax(context))
+        }
+        return plannedTodayCards(context, now)
+    }
+
+    fun setTodayOverrideCards(context: Context, n: Int) {
+        val plan = plannedTodayCards(context)
+        val v = n.coerceIn(0, todayOverrideMax(context))
+        if (v == plan) {
+            clearTodayOverride(context)
+            return
+        }
+        val book = read(context)
+        book.todayOverrideDate = TodayTtsStore.todayKey()
+        book.todayOverrideCards = v
+        write(context, book)
+    }
+
+    fun clearTodayOverride(context: Context) {
+        val book = read(context)
+        if (book.todayOverrideDate.isBlank() && book.todayOverrideCards == null) return
+        book.todayOverrideDate = ""
+        book.todayOverrideCards = null
+        write(context, book)
+    }
+
+    fun weekdayLabel(dow: Int): String =
+        weekDays.firstOrNull { it.first == dow }?.second ?: ""
 
     /** 15분 단위 보충. 30분당 인출을 올림으로 환산한다. */
     fun extraCardCount(context: Context, minutes: Int): Int {
@@ -181,8 +227,15 @@ object StudyLoadStore {
 
     fun todayLine(context: Context): String {
         val min = todayMinutes(context)
-        if (min <= 0) return "오늘은 휴식일"
-        return "공부 ${formatMinutes(min)}  ·  인출 ${todayCards(context)}장"
+        val plan = plannedTodayCards(context)
+        val n = todayCards(context)
+        val over = hasTodayOverride(context) && n != plan
+        return when {
+            over && min <= 0 -> "오늘은 휴식일  ·  오늘만 인출 ${n}장"
+            over -> "공부 ${formatMinutes(min)}  ·  오늘만 인출 ${n}장 (평소 ${plan}장)"
+            min <= 0 -> "오늘은 휴식일"
+            else -> "공부 ${formatMinutes(min)}  ·  인출 ${n}장"
+        }
     }
 
     fun complyPct(context: Context): Int = read(context).complyPct

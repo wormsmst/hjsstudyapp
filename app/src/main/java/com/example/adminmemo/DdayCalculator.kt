@@ -50,17 +50,21 @@ object DdayCalculator {
 
     fun homeDisplay(context: Context): HomeDday {
         val d2 = AppPrefs.getExam2DateMillis(context)
-        return if (isUpcoming(d2)) {
-            HomeDday(
+        return when {
+            d2 <= 0L -> HomeDday(
+                main = "2차 시험일을 설정해주세요",
+                second = null,
+                sub = "탭해서 2차 시험일을 정할 수 있어요"
+            )
+            isUpcoming(d2) -> HomeDday(
                 main = "2차 시험일까지  ${ddayToken(d2)}",
                 second = null,
                 sub = DateFormatters.dateOnly(d2)
             )
-        } else {
-            HomeDday(
-                main = "2차 시험일을 설정해주세요",
+            else -> HomeDday(
+                main = "2차 시험일  ${ddayToken(d2)}",
                 second = null,
-                sub = "탭해서 2차 시험일을 정할 수 있어요"
+                sub = DateFormatters.dateOnly(d2)
             )
         }
     }

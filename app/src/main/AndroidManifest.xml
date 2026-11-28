@@ -27,6 +27,11 @@
         </activity>
 
         <activity
+            android:name=".FriendActivity"
+            android:exported="false"
+            android:label="친구" />
+
+        <activity
             android:name=".SubjectSelectActivity"
             android:exported="false"
             android:label="과목 선택" />
@@ -44,6 +49,7 @@
         <activity
             android:name=".ExamSessionActivity"
             android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:label="모의고사" />
 
         <activity
@@ -118,6 +124,7 @@
         <activity
             android:name=".QuestActivity"
             android:exported="false"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:label="퀘스트" />
 
@@ -131,6 +138,12 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:label="목차학습" />
+
+        <activity
+            android:name=".OutlineScanActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:label="빠른 훑기" />
 
         <service
             android:name=".StudyTtsService"
