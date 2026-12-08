@@ -20,10 +20,10 @@ object GoogleAuthHelper {
         val webClientId = try {
             activity.getString(R.string.default_web_client_id)
         } catch (e: Exception) {
-            return Result.failure(IllegalStateException("Google 웹 클라이언트 ID를 찾지 못했어요"))
+            return Result.failure(IllegalStateException("Google 웹 클라이언트 ID를 찾지 못했습니다"))
         }
         if (webClientId.isBlank() || webClientId == "null") {
-            return Result.failure(IllegalStateException("Google 웹 클라이언트 ID가 비어 있어요"))
+            return Result.failure(IllegalStateException("Google 웹 클라이언트 ID가 비어 있습니다"))
         }
 
         val googleIdOption = GetSignInWithGoogleOption.Builder(webClientId).build()
@@ -44,12 +44,12 @@ object GoogleAuthHelper {
                 val email = authResult.user?.email ?: authResult.user?.displayName ?: "계정"
                 Result.success(email)
             } else {
-                Result.failure(IllegalStateException("Google 로그인 응답을 해석하지 못했어요"))
+                Result.failure(IllegalStateException("Google 로그인 응답을 해석하지 못했습니다"))
             }
         } catch (e: GetCredentialCancellationException) {
             Result.failure(e)
         } catch (e: NoCredentialException) {
-            Result.failure(IllegalStateException("이 기기에 로그인할 Google 계정이 없어요"))
+            Result.failure(IllegalStateException("이 기기에 로그인할 Google 계정이 없습니다"))
         } catch (e: GetCredentialException) {
             Result.failure(e)
         } catch (e: Exception) {

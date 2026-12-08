@@ -93,7 +93,7 @@ class ExamSessionActivity : BaseActivity() {
         val notice = built.second
 
         if (items.isEmpty()) {
-            Toast.makeText(this, "출제할 문제가 없어요. 학습내용관리에서 본문·사례를 추가해주세요.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "출제할 문제가 없습니다. 학습내용관리에서 본문·사례를 추가해주세요.", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -118,7 +118,7 @@ class ExamSessionActivity : BaseActivity() {
         btnSubmit.setOnClickListener {
             if (!submitted) submitExam() else finish()
         }
-        confirmLeaveOnBack("모의고사를 나갈까요? 제출하지 않으면 답안이 저장되지 않아요.") { !submitted }
+        confirmLeaveOnBack("모의고사를 나가시겠습니까? 제출하지 않으면 답안이 저장되지 않습니다.") { !submitted }
         bumpKeepScreen()
     }
 
@@ -168,14 +168,14 @@ class ExamSessionActivity : BaseActivity() {
                     ExamItem(
                         Kind.CASE,
                         case.question.trim(),
-                        case.explanation.trim().ifBlank { "(이 문제는 해답 데이터가 없어요)" },
+                        case.explanation.trim().ifBlank { "(이 문제는 해답 데이터가 없습니다)" },
                         null,
                         case,
                         want
                     )
                 )
             } else {
-                notice = "⚠️ $want 사례문제를 찾지 못해 1번도 약술로 출제했어요"
+                notice = "⚠️ $want 사례문제를 찾지 못해 1번도 약술로 출제했습니다"
             }
         }
 
@@ -280,7 +280,7 @@ class ExamSessionActivity : BaseActivity() {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             lp.bottomMargin = dp(16)
             cv.layoutParams = lp
-            cv.radius = dp(18).toFloat()
+            cv.radius = dp(20).toFloat()
             cv.cardElevation = dp(1).toFloat()
             cv.setCardBackgroundColor(ContextCompat.getColor(this, R.color.bg_card))
 
@@ -360,7 +360,7 @@ class ExamSessionActivity : BaseActivity() {
             override fun onFinish() {
                 tvTimer.text = "00:00"
                 StudyTimerPulse.bind(tvTimer, 0, counting = false, idleColorRes = R.color.primary)
-                Toast.makeText(this@ExamSessionActivity, "⏰ 시간 종료! 제출할게요", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@ExamSessionActivity, "⏰ 시간 종료! 제출하겠습니다", Toast.LENGTH_LONG).show()
                 submitExam()
             }
         }.start()
@@ -423,7 +423,7 @@ class ExamSessionActivity : BaseActivity() {
                         "모의고사 ${i + 1}번", "모의고사"
                     )
                 }
-                Toast.makeText(this, "오답노트에 넣었어요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "오답노트에 넣었습니다", Toast.LENGTH_SHORT).show()
             }
             val btnRow = LinearLayout(this)
             btnRow.orientation = LinearLayout.HORIZONTAL
@@ -460,6 +460,8 @@ class ExamSessionActivity : BaseActivity() {
         }
 
         StudyProgressStore.recordExam(this, subject)
+        // 4페이즈는 모의고사를 본 날에도 인출 유지 퀘스트를 만든다.
+        DailyQuestStore.addPhaseKeepQuests(this)
 
         val btnQuest = Button(this)
         btnQuest.text = "약했던 문항을 인출 퀘스트로"
@@ -491,19 +493,22 @@ class ExamSessionActivity : BaseActivity() {
             .toSet()
         val weakCases = weakIdx.mapNotNull { items.getOrNull(it)?.caseItem }
         weakCases.forEach { MockExamRepository.noteWeakCase(this, it) }
+        val caseAdded = DailyQuestStore.addCaseQuestForItems(this, weakCases)
         val cards = weakIdx.flatMap { i -> relatedCards(items.getOrNull(i) ?: return@flatMap emptyList()) }
             .distinctBy { it.id }
         if (cards.isEmpty()) {
-            val msg = if (weakCases.isNotEmpty()) {
-                "다음 모의고사 1번에 그 사례를 다시 넣었어요"
-            } else {
-                "체크한 문항이 없거나, 연결할 주제를 찾지 못했어요"
+            val msg = when {
+                caseAdded > 0 -> "약했던 사례 ${caseAdded}개를 퀘스트에 넣었습니다"
+                weakCases.isNotEmpty() -> "다음 모의고사 1번에 그 사례를 다시 넣었습니다"
+                else -> "체크한 문항이 없거나, 연결할 주제를 찾지 못했습니다"
             }
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+            if (caseAdded > 0) startActivity(Intent(this, QuestActivity::class.java))
             return
         }
         DailyQuestStore.addExamWeak(this, cards)
-        Toast.makeText(this, "퀘스트에 ${cards.size}개를 넣었어요. 인출 기한도 오늘로 당겼어요.", Toast.LENGTH_LONG).show()
+        val caseNote = if (caseAdded > 0) " (사례 ${caseAdded}개 포함)" else ""
+        Toast.makeText(this, "퀘스트에 ${cards.size}개를 넣었습니다$caseNote. 인출 기한도 오늘로 당겼습니다.", Toast.LENGTH_LONG).show()
         startActivity(Intent(this, QuestActivity::class.java))
     }
 

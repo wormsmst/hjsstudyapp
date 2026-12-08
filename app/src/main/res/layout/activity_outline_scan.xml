@@ -13,7 +13,7 @@
         android:paddingHorizontal="20dp"
         android:paddingTop="16dp"
         android:textColor="@color/text_sub"
-        android:textSize="13sp"/>
+        android:textSize="@dimen/text_aux"/>
 
     <FrameLayout
         android:id="@+id/layoutScanPager"
@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/tile_outline"
-            app:cardCornerRadius="20dp"
+            app:cardCornerRadius="@dimen/radius_card"
             app:cardElevation="0dp">
 
             <LinearLayout
@@ -61,7 +61,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_on_tile"
-                    android:textSize="13sp"/>
+                    android:textSize="@dimen/text_aux"/>
 
                 <TextView
                     android:id="@+id/tvScanTitle"
@@ -70,7 +70,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="4dp"
                     android:textColor="@color/text_on_tile"
-                    android:textSize="22sp"
+                    android:textSize="@dimen/text_tile"
                     android:textStyle="bold"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>

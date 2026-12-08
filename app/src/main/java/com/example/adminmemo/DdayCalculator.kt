@@ -54,7 +54,7 @@ object DdayCalculator {
             d2 <= 0L -> HomeDday(
                 main = "2차 시험일을 설정해주세요",
                 second = null,
-                sub = "탭해서 2차 시험일을 정할 수 있어요"
+                sub = "탭해서 2차 시험일을 정할 수 있습니다"
             )
             isUpcoming(d2) -> HomeDday(
                 main = "2차 시험일까지  ${ddayToken(d2)}",

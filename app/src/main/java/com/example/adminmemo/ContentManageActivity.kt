@@ -139,7 +139,7 @@ class ContentManageActivity : BaseActivity() {
                 }
                 CardStore.addConceptCard(this, subject, title, body, confuse)
                 loadData(); refreshList()
-                Toast.makeText(this, "새 주제를 추가했어요. 맨 아래에 있어요 — 길게 눌러서 순서를 옮길 수 있어요", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "새 주제를 추가했습니다. 맨 아래에 있습니다 — 길게 눌러서 순서를 옮길 수 있습니다", Toast.LENGTH_LONG).show()
             }
             .setNegativeButton("취소", null)
             .show()
@@ -174,7 +174,7 @@ class ContentManageActivity : BaseActivity() {
                     )
                     CardStore.updateCard(this, updated)
                     loadData(); refreshList()
-                    Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "저장했습니다", Toast.LENGTH_SHORT).show()
                     true
                 },
                 onDelete = {

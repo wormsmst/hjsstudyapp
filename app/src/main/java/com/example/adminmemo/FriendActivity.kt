@@ -33,7 +33,7 @@ class FriendActivity : BaseActivity() {
                 return@setOnClickListener
             }
             FriendCircle.saveName(this, name)
-            toast("이름을 저장했어요")
+            toast("이름을 저장했습니다")
         }
         findViewById<View>(R.id.btnFriendRequest).setOnClickListener {
             val code = findViewById<EditText>(R.id.etFriendCode).text.toString()
@@ -92,7 +92,7 @@ class FriendActivity : BaseActivity() {
         row.addView(label("$shown  ·  연속 ${friend.streak}일", 1f))
         row.addView(action("이름") { renameFriend(friend) })
         row.addView(action("끊기") {
-            confirmChoice("${shown}님과 친구를 끊을까요? 서로 학습정도를 확인할 수 없어요.", "끊기") {
+            confirmChoice("${shown}님과 친구를 끊으시겠습니까? 서로 학습정도를 확인할 수 없습니다.", "끊기") {
                 FriendCircle.remove(friend.uid) { toast(it) }
             }
         })
@@ -109,7 +109,7 @@ class FriendActivity : BaseActivity() {
             .setView(input)
             .setPositiveButton("저장") { _, _ ->
                 FriendCircle.saveFriendName(this, friend.uid, input.text.toString())
-                toast("이름을 바꿨어요")
+                toast("이름을 바꿨습니다")
             }
             .setNegativeButton("돌아가기", null)
             .show()
@@ -126,7 +126,7 @@ class FriendActivity : BaseActivity() {
     private fun label(text: String, weight: Float): TextView {
         val tv = TextView(this)
         tv.text = text
-        tv.textSize = 16f
+        tv.textSize = 15f
         tv.setTextColor(ContextCompat.getColor(this, R.color.text_main))
         tv.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight)
         return tv
@@ -147,7 +147,7 @@ class FriendActivity : BaseActivity() {
         if (code.isBlank()) return
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("friend-code", code))
-        toast("코드를 복사했어요")
+        toast("코드를 복사했습니다")
     }
 
     private fun toast(text: String) {

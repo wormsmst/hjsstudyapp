@@ -10,7 +10,7 @@
     android:focusable="true"
     android:focusableInTouchMode="true"
     app:cardBackgroundColor="@color/bg_card"
-    app:cardCornerRadius="16dp"
+    app:cardCornerRadius="@dimen/radius_row"
     app:cardElevation="12dp">
 
     <LinearLayout
@@ -44,7 +44,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="12dp"
-                    android:background="#14808080"
+                    android:background="@color/overlay_weak"
                     android:focusedByDefault="false"
                     android:gravity="top|start"
                     android:hint="선택한 내용"
@@ -55,7 +55,7 @@
                     android:scrollbars="vertical"
                     android:textColor="@color/text_main"
                     android:textColorHint="@color/text_sub"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/text_body"/>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -73,11 +73,11 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:minHeight="40dp"
+                        android:minHeight="@dimen/btn_min_height"
                         android:paddingVertical="8dp"
                         android:text="의의"
                         android:textColor="@color/text_main"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/text_body"
                         android:textStyle="bold"/>
 
                     <TextView
@@ -90,11 +90,11 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:minHeight="40dp"
+                        android:minHeight="@dimen/btn_min_height"
                         android:paddingVertical="8dp"
                         android:text="상세설명"
                         android:textColor="@color/text_main"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/text_body"
                         android:textStyle="bold"/>
 
                     <TextView
@@ -106,11 +106,11 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
-                        android:minHeight="40dp"
+                        android:minHeight="@dimen/btn_min_height"
                         android:paddingVertical="8dp"
                         android:text="예시"
                         android:textColor="@color/text_main"
-                        android:textSize="14sp"
+                        android:textSize="@dimen/text_body"
                         android:textStyle="bold"/>
                 </LinearLayout>
 
@@ -141,7 +141,7 @@
                     android:lineSpacingExtra="4dp"
                     android:minHeight="280dp"
                     android:textColor="@color/text_main"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/text_body"/>
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
@@ -157,20 +157,15 @@
                 style="@style/Widget.AdminMemo.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minHeight="36sp"
-                android:paddingTop="8sp"
-                android:paddingBottom="8sp"
                 android:text="닫기"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnGeminiAsk"
                 style="@style/Widget.AdminMemo.Button"
+                android:minHeight="@dimen/btn_sub_height"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:minHeight="36sp"
-                android:paddingTop="8sp"
-                android:paddingBottom="8sp"
+                android:layout_marginStart="@dimen/btn_gap"
                 android:text="질문하기"/>
         </LinearLayout>
     </LinearLayout>

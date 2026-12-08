@@ -33,6 +33,12 @@ object RecallStore {
     const val WEEKDAY_SESSION = 12
     const val WEEKEND_SESSION = 20
 
+    /** 사례 인출 한 번에 푸는 문제 수. 3페이즈는 학습분량 관리의 사례 설정을 따른다. */
+    fun caseSessionSize(context: Context): Int {
+        val n = StudyLoadStore.todayCaseCount(context)
+        return if (n > 0) n else if (isWeekend()) 6 else 4
+    }
+
     fun isWeekend(now: Long = System.currentTimeMillis()): Boolean {
         val cal = java.util.Calendar.getInstance()
         cal.timeInMillis = now
@@ -95,6 +101,24 @@ object RecallStore {
         }
     }
 
+    /**
+     * 사례 안정 기준: 마지막으로 이어진 "잘 떠올림"이 이 횟수 이상이면 안정.
+     * 반만·못 풂이 나오면 0으로 돌아가므로 흔들리는 사례는 안정에서 빠진다.
+     * (개념 장은 암기 칸으로 안정을 판단한다. 사례는 칸을 쓰지 않는다.)
+     */
+    const val CASE_STABLE_STREAK = 3
+
+    fun goodStreaks(context: Context): Map<String, Int> = ProgressGate.run {
+        read(context).items.entries.associate { (id, item) -> item.cardId.ifBlank { id } to item.goodStreak }
+    }
+
+    fun caseStableIds(context: Context): Set<String> = ProgressGate.run {
+        read(context).items.values
+            .filter { it.cardId.startsWith("case_") && it.goodStreak >= CASE_STABLE_STREAK }
+            .map { it.cardId }
+            .toSet()
+    }
+
     fun lastFailKind(context: Context, cardId: String): Int =
         read(context).items[cardId]?.lastFailKind ?: FAIL_NONE
 
@@ -123,6 +147,13 @@ object RecallStore {
             days <= 0 -> "오늘"
             days == 1 -> "어제"
             else -> "${days}일 전"
+        }
+    }
+
+    /** 장마다 마지막으로 채점한 시각. 한 번도 안 푼 장은 없다. */
+    fun lastGradeAtMap(context: Context): Map<String, Long> = ProgressGate.run {
+        read(context).items.entries.associate { (id, item) ->
+            item.cardId.ifBlank { id } to item.lastGradeAt
         }
     }
 
@@ -252,7 +283,9 @@ object RecallStore {
 
     fun dueCardIds(context: Context): List<String> {
         val now = System.currentTimeMillis()
-        return read(context).items.values.filter { it.dueAt <= now }.map { it.cardId }
+        return read(context).items.values
+            .filter { it.dueAt <= now && !it.cardId.startsWith("case_") }
+            .map { it.cardId }
     }
 
     fun dueCount(context: Context): Int {
@@ -280,7 +313,7 @@ object RecallStore {
             return (snap.queueIds.size - snap.index).coerceAtLeast(0)
         }
         if (caseMode) {
-            val size = if (isWeekend()) 6 else 4
+            val size = caseSessionSize(context)
             return MockExamRepository.pickCaseQueue(context, subject, period, size).size
         }
         return pickQueue(context, subject, period, unseen).size
@@ -334,7 +367,8 @@ object RecallStore {
                 )
             )
         val newToday = book.items.values.count { item ->
-            TodayTtsStore.dayKey(item.lastGradeAt) == TodayTtsStore.todayKey() &&
+            !item.cardId.startsWith("case_") &&
+                TodayTtsStore.dayKey(item.lastGradeAt) == TodayTtsStore.todayKey() &&
                 countOf(item) == 1
         }
         val newCap = StudyLoadStore.newPerDay(context)
@@ -495,6 +529,7 @@ object RecallStore {
     }
 
     fun record(context: Context, card: Card, grade: Int, failKind: Int = FAIL_NONE) {
+        val isCase = card.id.startsWith("case_")
         val book = read(context)
         val item = book.items[card.id] ?: RecallItem(cardId = card.id)
         val now = System.currentTimeMillis()
@@ -512,7 +547,7 @@ object RecallStore {
                 item.lastWeakAt = now
                 item.goodStreak = 0
                 item.lastFailKind = if (failKind == FAIL_NONE) FAIL_STRUCTURE else failKind
-                CardStore.addWrong(context, card.id)
+                if (!isCase) CardStore.addWrong(context, card.id)
             }
             GRADE_HALF -> {
                 item.reps++
@@ -529,27 +564,35 @@ object RecallStore {
                 item.dueAt = now + item.intervalDays * day
                 item.goodStreak++
                 item.lastFailKind = FAIL_NONE
-                CardStore.removeWrong(context, card.id)
+                if (!isCase) CardStore.removeWrong(context, card.id)
             }
         }
         if (grade == GRADE_GOOD) {
             DailyQuestStore.dismissOpenQuestsForCard(context, card.id)
         }
-        val beforeMem = CardStore.getMemoryLevel(context, card.subject, card.topicTitle)
-        CardStore.applyRecallMemory(context, card, grade, item.goodStreak)
-        if (CardStore.getMemoryLevel(context, card.subject, card.topicTitle) > beforeMem) {
-            item.goodStreak = 0
+        if (!isCase) {
+            // 사례는 주제 칸(암기정도)을 쓰지 않는다. 안정 여부는 복습 간격(intervalDays)으로 본다.
+            val beforeMem = CardStore.getMemoryLevel(context, card.subject, card.topicTitle)
+            CardStore.applyRecallMemory(context, card, grade, item.goodStreak)
+            if (CardStore.getMemoryLevel(context, card.subject, card.topicTitle) > beforeMem) {
+                item.goodStreak = 0
+            }
         }
         book.items[card.id] = item
         write(context, book)
-        DailyQuestStore.noteGraded(context, card.id)
-        StudyProgressStore.markTopic(
-            context,
-            card.subject,
-            card.topicTitle,
-            StudyProgressStore.KIND_RECALL
-        )
+        if (isCase) {
+            StudyProgressStore.markActivity(context, card.subject, StudyProgressStore.KIND_QUIZ)
+        } else {
+            DailyQuestStore.noteGraded(context, card.id)
+            StudyProgressStore.markTopic(
+                context,
+                card.subject,
+                card.topicTitle,
+                StudyProgressStore.KIND_RECALL
+            )
+        }
         StudyWeekStore.noteRecall(context, card.id, card.id.startsWith("case_"), wasNew)
+        if (wasNew) PhaseStore.noteCaseFirstRecall(context, card.id)
     }
 
     fun todayVolume(json: String): Int {

@@ -122,7 +122,10 @@ object StudyWeekStore {
     }
 
     /** 오늘 학습했으면 오늘부터, 아직이면 어제까지. 하루가 비면 끊긴다. */
-    fun studyStreak(context: Context): Int {
+    fun studyStreak(context: Context): Int = studyStreakRun(context).first
+
+    /** (연속 일수, 시작 위치). 시작 위치는 오늘이면 0, 오늘 아직이면 1. */
+    fun studyStreakRun(context: Context): Pair<Int, Int> {
         val book = read(context)
         val graded = DailyQuestStore.gradedIdsByDay(context)
         val markDays = RecallStore.lastGradeMarks(context).map { it.second }.toHashSet()
@@ -143,14 +146,14 @@ object StudyWeekStore {
             )
         }
         val start = if (hit(0)) 0 else 1
-        if (!hit(start)) return 0
+        if (!hit(start)) return 0 to start
         var n = 0
         var d = start
         while (d < KEEP_DAYS && hit(d)) {
             n++
             d++
         }
-        return n
+        return n to start
     }
 
     fun everRecalledIds(context: Context): Set<String> {

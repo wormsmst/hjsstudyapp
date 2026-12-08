@@ -30,7 +30,7 @@ class OutlineDrillActivity : BaseActivity() {
         val cardId = intent.getStringExtra(EXTRA_CARD_ID)
         val found = CardStore.getAllCards(this).firstOrNull { it.id == cardId }
         if (found == null) {
-            Toast.makeText(this, "카드를 찾을 수 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "카드를 찾을 수 없습니다", Toast.LENGTH_SHORT).show()
             finish()
             return
         }

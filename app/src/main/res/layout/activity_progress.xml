@@ -14,10 +14,27 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="학습진도"
+            android:text="학습기록"
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
+
+        <TextView
+            android:id="@+id/tvTrophyHead"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="트로피"
+            android:textColor="@color/text_main"
+            android:textSize="@dimen/text_body"
+            android:textStyle="bold"/>
+
+        <LinearLayout
+            android:id="@+id/layoutTrophies"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="vertical"/>
 
         <LinearLayout
             android:id="@+id/rowWeekNav"
@@ -33,7 +50,7 @@
                 android:layout_weight="1"
                 android:text="주간 학습량"
                 android:textColor="@color/text_main"
-                android:textSize="16sp"
+                android:textSize="@dimen/text_body"
                 android:textStyle="bold"/>
 
             <TextView
@@ -44,13 +61,13 @@
                 android:background="@drawable/bg_week_nav_btn"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minHeight="@dimen/btn_min_height"
-                android:minWidth="76dp"
+                android:minHeight="70dp"
+                android:minWidth="106dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
                 android:text="이전"
                 android:textColor="@color/text_on_header"
-                android:textSize="15sp"
+                android:textSize="@dimen/text_body"
                 android:textStyle="bold"/>
 
             <TextView
@@ -60,13 +77,13 @@
                 android:background="@drawable/bg_week_nav_btn"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:minHeight="@dimen/btn_min_height"
-                android:minWidth="76dp"
+                android:minHeight="70dp"
+                android:minWidth="106dp"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
                 android:text="다음"
                 android:textColor="@color/text_on_header"
-                android:textSize="15sp"
+                android:textSize="@dimen/text_body"
                 android:textStyle="bold"/>
         </LinearLayout>
 
@@ -84,7 +101,7 @@
             android:layout_marginTop="16dp"
             android:text="과목별 암기 비중"
             android:textColor="@color/text_main"
-            android:textSize="16sp"
+            android:textSize="@dimen/text_body"
             android:textStyle="bold"/>
 
         <TextView
@@ -94,7 +111,7 @@
             android:layout_marginTop="6dp"
             android:lineSpacingExtra="3dp"
             android:textColor="@color/text_sub"
-            android:textSize="13sp"/>
+            android:textSize="@dimen/text_aux"/>
 
         <LinearLayout
             android:id="@+id/layoutSubjectBars"

@@ -69,7 +69,7 @@ fun showGeminiAskDialog(activity: Activity, selectedText: String, contextText: S
     val apiKey = AppPrefs.getGeminiApiKey(activity)
     if (apiKey.isBlank()) {
         AlertDialog.Builder(activity)
-            .setTitle("Gemini API 키가 필요해요")
+            .setTitle("Gemini API 키가 필요합니다")
             .setMessage("설정에서 Gemini API 키를 먼저 넣어 주세요.")
             .setPositiveButton("설정으로 이동") { _, _ ->
                 activity.startActivity(Intent(activity, SettingsActivity::class.java))

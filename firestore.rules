@@ -1,8 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function pairAccepted(a, b) {
+      return (exists(/databases/$(database)/documents/friendRequests/$(a + '_' + b))
+          && get(/databases/$(database)/documents/friendRequests/$(a + '_' + b)).data.status == 'accepted')
+        || (exists(/databases/$(database)/documents/friendRequests/$(b + '_' + a))
+          && get(/databases/$(database)/documents/friendRequests/$(b + '_' + a)).data.status == 'accepted');
+    }
+    function keptOrAccepted(me, other) {
+      return other in resource.data.friendUids || pairAccepted(me, other);
+    }
+    function statsOk() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 8
+        && request.resource.data.code is string
+        && request.resource.data.code.size() <= 6
+        && request.resource.data.streak is int
+        && request.resource.data.streak >= 0
+        && request.resource.data.achieve is int
+        && request.resource.data.achieve >= 0
+        && request.resource.data.achieve <= 100
+        && request.resource.data.stable is int
+        && request.resource.data.stable >= 0
+        && request.resource.data.stable <= 100
+        && request.resource.data.fresh is int
+        && request.resource.data.fresh >= 0
+        && request.resource.data.friendUids is list
+        && request.resource.data.friendUids.size() <= 3;
+    }
+
     match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /friendCodes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid']);
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /friendRequests/{id} {
+      allow read: if signedIn()
+        && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+      allow create: if signedIn()
+        && request.auth.uid == request.resource.data.from
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 8
+        && id == request.auth.uid + '_' + request.resource.data.to;
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.to
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.from == resource.data.from
+        && request.resource.data.to == resource.data.to
+        && request.resource.data.fromName == resource.data.fromName;
+      allow delete: if signedIn()
+        && (request.auth.uid == resource.data.from || request.auth.uid == resource.data.to);
+    }
+
+    match /shareStats/{uid} {
+      allow get: if signedIn() && (
+        request.auth.uid == uid
+        || request.auth.uid in resource.data.friendUids
+      );
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && statsOk()
+        && request.resource.data.friendUids.size() == 0;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && statsOk()
+        && (request.resource.data.friendUids.size() < 1
+          || keptOrAccepted(uid, request.resource.data.friendUids[0]))
+        && (request.resource.data.friendUids.size() < 2
+          || keptOrAccepted(uid, request.resource.data.friendUids[1]))
+        && (request.resource.data.friendUids.size() < 3
+          || keptOrAccepted(uid, request.resource.data.friendUids[2]));
     }
   }
 }

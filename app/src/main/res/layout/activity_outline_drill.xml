@@ -28,7 +28,7 @@
             android:layout_weight="1"
             android:layout_marginStart="6dp"
             android:textColor="@color/text_main"
-            android:textSize="18sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"
             android:maxLines="2"
             android:ellipsize="end"

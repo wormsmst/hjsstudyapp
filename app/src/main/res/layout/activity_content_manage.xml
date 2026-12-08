@@ -18,14 +18,14 @@
             android:layout_height="wrap_content"
             android:text="📄 본문내용관리"
             android:textColor="@color/text_main"
-            android:textSize="20sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"
             android:layout_marginBottom="10dp"/>
 
         <androidx.cardview.widget.CardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="24dp"
+            app:cardCornerRadius="@dimen/radius_card"
             app:cardElevation="1dp"
             app:cardBackgroundColor="@color/bg_card">
 
@@ -40,7 +40,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="🔍"
-                    android:textSize="15sp"/>
+                    android:textSize="@dimen/text_body"/>
 
                 <EditText
                     android:id="@+id/etManageSearch"
@@ -52,7 +52,7 @@
                     android:hint="제목/본문 검색"
                     android:padding="12dp"
                     android:textColor="@color/text_main"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/text_body"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
@@ -62,8 +62,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:textColor="@color/text_sub"
-            android:textSize="11sp"
-            android:text="🤚 길게 눌러서 위아래로 끌면 순서를 바꿀 수 있어요"
+            android:textSize="@dimen/text_aux"
+            android:text="🤚 길게 눌러서 위아래로 끌면 순서를 바꿀 수 있습니다"
             android:visibility="gone"/>
 
     </LinearLayout>

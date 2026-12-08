@@ -113,7 +113,7 @@ class ContentStudyListActivity : BaseActivity() {
         bindWeakFilters()
         applyFilter(currentQuery)
         if (outlineMode && allConcepts.isEmpty()) {
-            Toast.makeText(this, "목차로 외울 장이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "목차로 외울 장이 없습니다", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<EditText>(R.id.etSearch).addTextChangedListener(object : TextWatcher {
@@ -242,7 +242,7 @@ class ContentStudyListActivity : BaseActivity() {
         tv.layoutParams = lp
         tv.gravity = Gravity.CENTER
         tv.text = label
-        tv.textSize = 13f
+        tv.textSize = 12f
         tv.setTypeface(tv.typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
         tv.setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
         tv.background = ContextCompat.getDrawable(

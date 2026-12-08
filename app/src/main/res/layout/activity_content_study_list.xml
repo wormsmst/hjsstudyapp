@@ -31,7 +31,7 @@
             android:layout_weight="1"
             android:text="본문학습"
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
     </LinearLayout>
 
@@ -41,7 +41,7 @@
         android:layout_marginHorizontal="16dp"
         android:layout_marginBottom="8dp"
         xmlns:app="http://schemas.android.com/apk/res-auto"
-        app:cardCornerRadius="24dp"
+        app:cardCornerRadius="@dimen/radius_card"
         app:cardElevation="1dp"
         app:cardBackgroundColor="@color/bg_card">
 
@@ -56,7 +56,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="🔍"
-                android:textSize="15sp"/>
+                android:textSize="@dimen/text_body"/>
 
             <EditText
                 android:id="@+id/etSearch"
@@ -68,7 +68,7 @@
                 android:hint="제목/본문 검색"
                 android:padding="12dp"
                 android:textColor="@color/text_main"
-                android:textSize="14sp"/>
+                android:textSize="@dimen/text_body"/>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 

@@ -41,11 +41,6 @@ class RecallPickActivity : BaseActivity() {
             StudyLoadStore.setTodayOverrideCards(this, StudyLoadStore.todayCards(this) + 1)
             bindTodayLoad()
         }
-        findViewById<View>(R.id.btnTodayLoadReset).setOnClickListener {
-            if (!guardTodayLoadUnlocked()) return@setOnClickListener
-            StudyLoadStore.clearTodayOverride(this)
-            bindTodayLoad()
-        }
     }
 
     override fun onStart() {
@@ -77,11 +72,9 @@ class RecallPickActivity : BaseActivity() {
         val day = dow.take(1)
         val minus = findViewById<View>(R.id.btnTodayLoadMinus)
         val plus = findViewById<View>(R.id.btnTodayLoadPlus)
-        val reset = findViewById<View>(R.id.btnTodayLoadReset)
         val max = StudyLoadStore.todayOverrideMax(this)
         if (locked) {
-            planTv.text = "시작한 인출은 장수를 바꿀 수 없어요"
-            reset.visibility = View.GONE
+            planTv.text = "시작한 인출은 장수를 바꿀 수 없습니다"
             minus.isEnabled = false
             plus.isEnabled = false
             minus.alpha = 0.4f
@@ -92,7 +85,6 @@ class RecallPickActivity : BaseActivity() {
             } else {
                 "평소 분량"
             }
-            reset.visibility = if (over) View.VISIBLE else View.GONE
             minus.isEnabled = n > 0
             plus.isEnabled = n < max
             minus.alpha = if (n > 0) 1f else 0.35f
@@ -102,7 +94,7 @@ class RecallPickActivity : BaseActivity() {
 
     private fun guardTodayLoadUnlocked(): Boolean {
         if (todayUnfinished() == null) return true
-        Toast.makeText(this, "이미 인출을 시작해서 이번 큐는 그대로입니다.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "이미 학습을 시작해서 오늘 학습할 문제는 바꿀 수 없습니다.", Toast.LENGTH_SHORT).show()
         return false
     }
 
@@ -125,6 +117,10 @@ class RecallPickActivity : BaseActivity() {
                 visibility = View.VISIBLE
             }
         }
+        bindPeriodRecommend()
+        // 3·4페이즈는 사례 인출이 중심이라 사례 타일을 강조한다.
+        findViewById<TextView>(R.id.tvRecallCaseReco).visibility =
+            if (PhaseStore.current(this) >= 3) View.VISIBLE else View.GONE
         findViewById<TextView>(R.id.tvRecallSubjectNext).visibility = View.GONE
         findViewById<TextView>(R.id.tvRecallAllSub).visibility = View.GONE
         val snap = todayUnfinished()
@@ -146,6 +142,20 @@ class RecallPickActivity : BaseActivity() {
                 n = if (busy) left else 0
             )
             findViewById<TextView>(contId).visibility = if (busy) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** 2페이즈: 전날과 반대 교시에 추천 뱃지를 단다. 이미 했으면 완료로 바꾼다. */
+    private fun bindPeriodRecommend() {
+        val reco = PhaseStore.recommendedPeriod(this)
+        listOf(1 to R.id.tvRecallP1Reco, 2 to R.id.tvRecallP2Reco).forEach { (period, id) ->
+            val tv = findViewById<TextView>(id)
+            if (reco != period) {
+                tv.visibility = View.GONE
+            } else {
+                tv.visibility = View.VISIBLE
+                tv.text = if (PhaseStore.periodDoneToday(this, period)) "오늘 완료" else "추천"
+            }
         }
     }
 

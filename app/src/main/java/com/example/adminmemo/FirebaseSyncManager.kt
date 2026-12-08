@@ -47,6 +47,8 @@ object FirebaseSyncManager {
         "study_week.json",
         "today_study.json",
         "skill_pulse.json",
+        PhaseStore.FILE,
+        ExamDateStore.FILE,
         MockExamRepository.FILE
     )
 
@@ -330,7 +332,7 @@ object FirebaseSyncManager {
 
     fun smartSync(context: Context, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         val uid = user.uid
@@ -345,7 +347,7 @@ object FirebaseSyncManager {
                     onIo {
                         applyCloudProgress(context, pack) {
                             pushProgressToCloud(context) { ok, err ->
-                                if (ok) onComplete(true, "폰과 태블릿의 진도·오답을 합쳐 저장했어요")
+                                if (ok) onComplete(true, "폰과 태블릿의 진도·오답을 합쳐 저장했습니다")
                                 else onComplete(false, err)
                             }
                         }
@@ -360,7 +362,7 @@ object FirebaseSyncManager {
         onFail: (Exception) -> Unit
     ) {
         val uid = currentUser?.uid ?: run {
-            onFail(IllegalStateException("로그인된 사용자가 없어요"))
+            onFail(IllegalStateException("로그인된 사용자가 없습니다"))
             return
         }
         val col = dataCol(uid)
@@ -410,7 +412,7 @@ object FirebaseSyncManager {
 
     private fun pushProgressToCloud(context: Context, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         TodayStudyStore.captureFromStores(context)
@@ -427,7 +429,7 @@ object FirebaseSyncManager {
             left--
             if (left > 0) return
             bumpTick(uid, context) { tickOk, tickErr ->
-                onComplete(okAll && tickOk, if (okAll && tickOk) "진도를 클라우드에 합쳐 저장했어요" else err ?: tickErr)
+                onComplete(okAll && tickOk, if (okAll && tickOk) "진도를 클라우드에 합쳐 저장했습니다" else err ?: tickErr)
             }
         }
         pushTodayDoc(context) { ok, e -> step(ok, e) }
@@ -451,6 +453,8 @@ object FirebaseSyncManager {
             RecallSessionStore.SIDE_FILE,
             "recall_quests.json",
             "study_week.json",
+            PhaseStore.FILE,
+            ExamDateStore.FILE,
             OutlineFadeSessionStore.FILE,
             OutlineScanSessionStore.FILE,
             ContentStudySessionStore.FILE
@@ -466,7 +470,7 @@ object FirebaseSyncManager {
 
     private fun pushHitsDoc(context: Context, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         val ref = dataCol(user.uid).document("hits")
@@ -542,7 +546,7 @@ object FirebaseSyncManager {
 
     private fun pushTodayDoc(context: Context, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         TodayStudyStore.captureFromStores(context)
@@ -589,7 +593,7 @@ object FirebaseSyncManager {
 
     fun pushContent(context: Context, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         val col = dataCol(user.uid)
@@ -614,7 +618,7 @@ object FirebaseSyncManager {
                         }
                         AppPrefs.setLocalSyncTimestamp(context, now)
                         pruneContentArchives(col, drop) {
-                            onComplete(true, "본문을 클라우드에 올렸어요")
+                            onComplete(true, "본문을 클라우드에 올렸습니다")
                         }
                     }
                 }
@@ -624,7 +628,7 @@ object FirebaseSyncManager {
                 }
                 archiveContent(col, current) { ok, err ->
                     if (!ok) {
-                        onComplete(false, err ?: "이전 본문을 남기지 못했어요")
+                        onComplete(false, err ?: "이전 본문을 남기지 못했습니다")
                         return@archiveContent
                     }
                     val history = (listOf(prevAt) + oldHistory)
@@ -640,7 +644,7 @@ object FirebaseSyncManager {
 
     fun listContentRevisions(onResult: (List<ContentRevision>, String?) -> Unit) {
         val user = currentUser ?: run {
-            onResult(emptyList(), "로그인된 사용자가 없어요")
+            onResult(emptyList(), "로그인된 사용자가 없습니다")
             return
         }
         dataCol(user.uid).document("content").get()
@@ -662,7 +666,7 @@ object FirebaseSyncManager {
 
     fun pullContent(context: Context, revisionId: String, onComplete: (Boolean, String?) -> Unit) {
         val user = currentUser ?: run {
-            onComplete(false, "로그인된 사용자가 없어요")
+            onComplete(false, "로그인된 사용자가 없습니다")
             return
         }
         val col = dataCol(user.uid)
@@ -670,18 +674,18 @@ object FirebaseSyncManager {
         col.document(metaId).get()
             .addOnSuccessListener { doc ->
                 if (!doc.exists()) {
-                    onComplete(false, "그 본문 백업을 찾지 못했어요")
+                    onComplete(false, "그 본문 백업을 찾지 못했습니다")
                     return@addOnSuccessListener
                 }
                 readContentFiles(col, doc, revisionId) { files, err ->
                     if (files == null) {
-                        onComplete(false, err ?: "그 본문 백업을 찾지 못했어요")
+                        onComplete(false, err ?: "그 본문 백업을 찾지 못했습니다")
                         return@readContentFiles
                     }
                     writeNamedFiles(context, files, replaceEmpty = true)
                     CardRepository.invalidateCache()
                     MockExamStore.invalidate()
-                    onComplete(true, "그 시점의 본문을 이 기기에 넣었어요")
+                    onComplete(true, "그 시점의 본문을 이 기기에 넣었습니다")
                 }
             }
             .addOnFailureListener { e -> onComplete(false, e.localizedMessage) }
@@ -788,7 +792,7 @@ object FirebaseSyncManager {
             if (files.values.any { it.isNotBlank() }) {
                 done(files, null)
             } else {
-                done(null, "그 본문 백업을 찾지 못했어요")
+                done(null, "그 본문 백업을 찾지 못했습니다")
             }
             return
         }
@@ -958,6 +962,8 @@ object FirebaseSyncManager {
             name != "study_load.json" &&
                 name != "read_pass.json" &&
                 name != "exam_chance.json" &&
+                name != PhaseStore.FILE &&
+                name != ExamDateStore.FILE &&
                 localText(context, name).let { it.isNotBlank() && !isHollowProgress(name, it) }
         }
 
@@ -985,6 +991,8 @@ object FirebaseSyncManager {
             "study_week.json" -> StudyWeekStore.isHollowJson(json)
             "today_study.json" -> TodayStudyStore.isHollowJson(json)
             "skill_pulse.json" -> SkillPulseStore.isHollowJson(json)
+            PhaseStore.FILE -> PhaseStore.isHollowJson(json)
+            ExamDateStore.FILE -> ExamDateStore.isHollowJson(json)
             MockExamRepository.FILE -> MockExamRepository.isHollowJson(json)
             "wrong_notes.json", "wrong_ids.json", "memos.json" -> t == "{}" || t == "[]"
             else -> false
@@ -1056,6 +1064,7 @@ object FirebaseSyncManager {
             merged["wrong_notes.json"].orEmpty()
         )
         writeNamedFiles(context, merged)
+        ExamDateStore.reconcile(context)
         TodayStudyStore.applyHits(context, pack.hits?.get("days"))
         TodayStudyStore.applyMerged(context, merged["today_study.json"].orEmpty())
         DailyQuestStore.overlayHitsFromWeek(context)
@@ -1095,6 +1104,8 @@ object FirebaseSyncManager {
             "study_week.json" -> StudyWeekStore.mergeCloudJson(local, cloud)
             "today_study.json" -> TodayStudyStore.mergeCloudJson(local, cloud)
             "skill_pulse.json" -> SkillPulseStore.mergeCloudJson(local, cloud)
+            PhaseStore.FILE -> PhaseStore.mergeCloudJson(local, cloud)
+            ExamDateStore.FILE -> ExamDateStore.mergeCloudJson(local, cloud)
             MockExamRepository.FILE -> MockExamRepository.mergeCloudJson(local, cloud)
             "wrong_ids.json" -> local
             else -> local
@@ -1139,7 +1150,7 @@ object FirebaseSyncManager {
 
     fun fetchCloudUpdatedAt(onResult: (updatedAt: Long?, error: String?) -> Unit) {
         val user = currentUser ?: run {
-            onResult(null, "로그인되어 있지 않아요")
+            onResult(null, "로그인되어 있지 않습니다")
             return
         }
         val col = dataCol(user.uid)

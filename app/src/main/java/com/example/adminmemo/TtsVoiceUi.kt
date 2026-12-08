@@ -22,12 +22,12 @@ object TtsVoiceUi {
             holder[0] = TextToSpeech(activity) { inner ->
                 val fallback = holder[0]
                 if (fallback == null || inner != TextToSpeech.SUCCESS) {
-                    Toast.makeText(activity, "음성 엔진을 열 수 없어요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "음성 엔진을 열 수 없습니다", Toast.LENGTH_SHORT).show()
                     fallback?.shutdown()
                     return@TextToSpeech
                 }
                 if (StudyTtsService.koreanVoices(fallback).isEmpty()) {
-                    Toast.makeText(activity, "한국어 목소리를 찾지 못했어요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, "한국어 목소리를 찾지 못했습니다", Toast.LENGTH_SHORT).show()
                     fallback.shutdown()
                     return@TextToSpeech
                 }
@@ -62,27 +62,27 @@ object TtsVoiceUi {
                             AppPrefs.setTtsCueEnabled(activity, !cueOn)
                             Toast.makeText(
                                 activity,
-                                if (!cueOn) "본문 직전에 짧은 소리를 낼게요" else "신호음을 껐어요",
+                                if (!cueOn) "본문 직전에 짧은 소리를 내겠습니다" else "신호음을 껐습니다",
                                 Toast.LENGTH_SHORT
                             ).show()
                             onApplied()
                         }
                         which == 2 -> {
                             AppPrefs.setTtsVoiceName(activity, "")
-                            Toast.makeText(activity, "자연음에 가까운 한국어로 맞춰 두었어요", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(activity, "자연음에 가까운 한국어로 맞춰 두었습니다", Toast.LENGTH_SHORT).show()
                             onApplied()
                         }
                         which == 3 -> TtsVoices.openSettings(activity)
                         which < extra.size + rates.size -> {
                             val ri = which - extra.size
                             AppPrefs.setTtsRate(activity, rates[ri].second)
-                            Toast.makeText(activity, "읽는 속도를 ${rates[ri].first}로 맞춰 두었어요", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(activity, "읽는 속도를 ${rates[ri].first}로 맞춰 두었습니다", Toast.LENGTH_SHORT).show()
                             onApplied()
                         }
                         else -> {
                             val voice = voices[which - extra.size - rates.size]
                             AppPrefs.setTtsVoiceName(activity, voice.name)
-                            Toast.makeText(activity, "목소리를 바꿨어요", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(activity, "목소리를 바꿨습니다", Toast.LENGTH_SHORT).show()
                             onApplied()
                         }
                     }
@@ -103,7 +103,7 @@ object TtsVoiceUi {
             .setTitle("같은 카드 반복")
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 AppPrefs.setTtsRepeat(activity, which + 1)
-                Toast.makeText(activity, "한 카드를 ${which + 1}번 읽고 다음으로 넘어가요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, "한 카드를 ${which + 1}번 읽고 다음으로 넘어갑니다", Toast.LENGTH_SHORT).show()
                 onApplied()
                 dialog.dismiss()
             }
@@ -118,7 +118,7 @@ object TtsVoiceUi {
             .setTitle("생각한 뒤 정답")
             .setSingleChoiceItems(secs.map { "${it}초" }.toTypedArray(), checked) { dialog, which ->
                 AppPrefs.setTtsThinkSeconds(activity, secs[which])
-                Toast.makeText(activity, "문제를 읽고 ${secs[which]}초 쉰 뒤 정답을 들려줘요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, "문제를 읽고 ${secs[which]}초 쉰 뒤 정답을 들려줍니다", Toast.LENGTH_SHORT).show()
                 onApplied()
                 dialog.dismiss()
             }

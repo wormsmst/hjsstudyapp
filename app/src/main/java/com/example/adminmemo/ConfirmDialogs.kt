@@ -101,18 +101,18 @@ fun AlertDialog.Builder.showWithEditConfirms(
             ViewCompat.requestApplyInsets(decor)
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            activity.confirmChoice("저장할까요?", "저장") {
+            activity.confirmChoice("저장하시겠습니까?", "저장") {
                 if (onSave()) dialog.dismiss()
             }
         }
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            activity.confirmChoice("수정을 취소할까요?", "취소") {
+            activity.confirmChoice("수정을 취소하시겠습니까?", "취소") {
                 dialog.dismiss()
             }
         }
         if (onDelete != null) {
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                activity.confirmChoice("정말 삭제할까요? 되돌릴 수 없어요.", "삭제") {
+                activity.confirmChoice("정말 삭제하시겠습니까? 되돌릴 수 없습니다.", "삭제") {
                     onDelete()
                     dialog.dismiss()
                 }

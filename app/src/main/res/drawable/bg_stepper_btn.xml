@@ -3,7 +3,7 @@
     <item android:state_enabled="false">
         <shape android:shape="rectangle">
             <corners android:radius="12dp"/>
-            <solid android:color="#33808080"/>
+            <solid android:color="@color/overlay_btn"/>
         </shape>
     </item>
     <item>

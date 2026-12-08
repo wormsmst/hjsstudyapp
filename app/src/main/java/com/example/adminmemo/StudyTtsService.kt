@@ -365,7 +365,7 @@ class StudyTtsService : Service(), TextToSpeech.OnInitListener {
             parts.add("두문자. ${card.mnemonic.replace(".", " ")}")
         }
         val body = displayStudyBody(
-            card.back.ifBlank { "본문 내용이 없어요" },
+            card.back.ifBlank { "본문 내용이 없습니다" },
             CardStore.isLocallyEdited(this, card.id)
         )
         parts.add(body)

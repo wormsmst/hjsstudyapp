@@ -13,7 +13,7 @@
     android:paddingEnd="6dp"
     android:paddingTop="2dp"
     android:paddingBottom="2dp"
-    android:textColor="#FFFFFF"
-    android:textSize="13sp"
+    android:textColor="@color/badge_text"
+    android:textSize="@dimen/text_aux"
     android:textStyle="bold"
     android:visibility="gone"/>

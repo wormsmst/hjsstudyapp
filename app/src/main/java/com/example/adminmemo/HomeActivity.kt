@@ -185,6 +185,7 @@ class HomeActivity : BaseActivity() {
 
     override fun onStart() {
         super.onStart()
+        examConflictLater = false
         FriendCircle.addListener(onFriends)
         scheduleTipRefresh()
         window.decorView.post {
@@ -195,6 +196,7 @@ class HomeActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        bindExamTileBadge()
         FirebaseSyncManager.addUiListener(onCloudProgress)
         tipHandler.postDelayed({
             if (isDestroyed) return@postDelayed
@@ -230,7 +232,65 @@ class HomeActivity : BaseActivity() {
         tipHandler.postDelayed(tipTick, StudyTips.millisUntilNext())
     }
 
+    /** 지금 페이즈를 보여 주고, 넘어갈 때가 되면 제안한다. 바꾸는 것은 설정에서만 한다. */
+    private fun bindPhaseLine() {
+        val tv = findViewById<TextView>(R.id.tvPhaseLine)
+        val cur = PhaseStore.current(this)
+        val suggestion = PhaseStore.suggestion(this)
+        if (suggestion == null) {
+            val examToday = if (cur == 4) {
+                val periods = PhaseStore.examPeriodsToday(this)
+                val planned = StudyLoadStore.examPeriodsFor(this, StudyLoadStore.dowAt())
+                when {
+                    planned <= 0 -> "\n오늘은 모의고사 없이 퀘스트만 합니다"
+                    periods.isEmpty() -> "\n오늘 모의고사를 마쳤습니다"
+                    else -> "\n오늘 모의고사: ${periods.joinToString("·") { "${it}교시" }}"
+                }
+            } else ""
+            tv.text = PhaseStore.title(cur) + examToday
+            tv.setTypeface(null, android.graphics.Typeface.NORMAL)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_header_muted))
+        } else {
+            tv.text = "${PhaseStore.title(cur)}\n${suggestion.reason}. ${suggestion.target}페이즈로 넘어갈 때입니다. 설정에서 바꿀 수 있습니다."
+            tv.setTypeface(null, android.graphics.Typeface.BOLD)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_header))
+        }
+        tv.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+    }
+
+    private var examConflictDialog: android.app.AlertDialog? = null
+    private var examConflictLater = false
+
+    /** 폰과 태블릿의 시험일이 서로 다르면 어느 쪽을 따를지 묻는다. */
+    private fun checkExamDateConflict() {
+        if (isDestroyed || isFinishing || examConflictLater) return
+        if (examConflictDialog?.isShowing == true) return
+        ExamDateStore.reconcile(this)
+        val list = ExamDateStore.conflicts(this)
+        if (list.isEmpty()) return
+        val msg = list.joinToString("\n\n") { c ->
+            "${c.round}차 시험일\n" +
+                "이 기기:  ${DateFormatters.dateOnly(c.mine)}  (${DdayCalculator.ddayToken(c.mine)})\n" +
+                "다른 기기:  ${DateFormatters.dateOnly(c.other)}  (${DdayCalculator.ddayToken(c.other)})"
+        }
+        examConflictDialog = android.app.AlertDialog.Builder(this)
+            .setTitle("시험일이 기기마다 다릅니다")
+            .setMessage("$msg\n\n어느 쪽을 따를까요?")
+            .setCancelable(false)
+            .setPositiveButton("다른 기기 날짜") { _, _ ->
+                ExamDateStore.followOther(this)
+                refreshHomeHeader()
+            }
+            .setNegativeButton("이 기기 날짜") { _, _ ->
+                ExamDateStore.keepMine(this)
+                refreshHomeHeader()
+            }
+            .setNeutralButton("나중에") { _, _ -> examConflictLater = true }
+            .show()
+    }
+
     private fun refreshHomeHeader() {
+        checkExamDateConflict()
         val pulse = SkillPulseStore.homeLine(this)
         findViewById<TextView>(R.id.tvHomeTip).text = pulse.ifBlank { StudyTips.current() }
         val dday = DdayCalculator.homeDisplay(this)
@@ -253,6 +313,7 @@ class HomeActivity : BaseActivity() {
             tvSub.visibility = View.VISIBLE
             tvSub.text = dday.sub
         }
+        bindPhaseLine()
         bindHomeStats()
         val recallDone = DailyQuestStore.recallDoneToday(this)
         val recallSnap = RecallSessionStore.load(this)
@@ -263,12 +324,17 @@ class HomeActivity : BaseActivity() {
             0
         }
         val recallBusy = !recallDone && recallOpen
-        findViewById<TextView>(R.id.tvTileRecallLabel).text = "인출학습"
+        val recoPeriod = PhaseStore.recommendedPeriod(this)
+        findViewById<TextView>(R.id.tvTileRecallLabel).text = when {
+            recoPeriod == null -> "인출학습"
+            PhaseStore.periodDoneToday(this, recoPeriod) -> "인출학습\n${recoPeriod}교시 완료"
+            else -> "인출학습\n${recoPeriod}교시 추천"
+        }
         bindStatusBadge(R.id.tvTileRecallBadge, done = recallDone, inProgress = recallBusy, n = remaining)
         findViewById<TextView>(R.id.tvTileExtraLabel).text = "보충학습"
         findViewById<TextView>(R.id.tvTileScanLabel).text = "빠른 훑기"
         findViewById<TextView>(R.id.tvTileWrongLabel).text = "오답노트"
-        findViewById<TextView>(R.id.tvTileProgressLabel).text = "학습진도"
+        findViewById<TextView>(R.id.tvTileProgressLabel).text = "학습기록"
         bindHomeQuests()
     }
 
@@ -364,11 +430,23 @@ class HomeActivity : BaseActivity() {
         "today" -> listOf(
             "tileTodayTts", "tileStudy", "tileRecall",
             "tileQuests", "tileOutlineFade", "tileOutlineScan",
-            "tileExtraStudy"
+            "tileExtraStudy", "tileExam"
         )
-        "review" -> listOf("tileWrongNotes", "tileExam", "tileProgress")
+        "review" -> listOf("tileWrongNotes", "tileProgress")
         else -> listOf("tileManage", "tileSettings", "tileStudyLoad")
     }
+
+    private fun applyAllTileOrders() {
+        tileTabGrids.forEach { (tab, id) -> applySavedTileOrder(findViewById(id), tab) }
+    }
+
+    /** 모의고사 타일: 4페이즈에서 오늘 볼 교시가 남았으면 추천 뱃지. */
+    private fun bindExamTileBadge() {
+        val tv = findViewById<TextView>(R.id.tvTileExamReco)
+        val show = PhaseStore.current(this) == 4 && PhaseStore.examPeriodsToday(this).isNotEmpty()
+        tv.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
 
     private fun tileGridLp(): GridLayout.LayoutParams {
         val d = resources.displayMetrics.density
@@ -390,7 +468,14 @@ class HomeActivity : BaseActivity() {
     private fun applySavedTileOrder(grid: GridLayout, tab: String) {
         val defaults = defaultTileNames(tab)
         val saved = AppPrefs.getHomeTileOrder(this, tab)
-        val names = saved.filter { it in defaults } + defaults.filter { it !in saved }
+        // 모의고사가 학습 탭으로 처음 올라오면 본문학습 바로 뒤에 둔다.
+        val examFirstTime = tab == "today" && "tileExam" in defaults && "tileExam" !in saved
+        val base = saved.filter { it in defaults } +
+            defaults.filter { it !in saved && !(examFirstTime && it == "tileExam") }
+        val names = if (examFirstTime) {
+            val at = (base.indexOf("tileStudy") + 1).coerceIn(0, base.size)
+            base.toMutableList().apply { add(at, "tileExam") }
+        } else base
         val kids = (0 until grid.childCount).map { grid.getChildAt(it) }
         val byName = kids.associateBy { resources.getResourceEntryName(it.id) }
         val ordered = names.mapNotNull { byName[it] }
@@ -421,12 +506,16 @@ class HomeActivity : BaseActivity() {
         placeTiles(grid, kids)
     }
 
+    private fun tabOfGrid(grid: View): String =
+        tileTabGrids.firstOrNull { it.second == grid.id }?.first ?: "today"
+
     private fun wireTileReorder() {
-        tileTabGrids.forEach { (tab, id) ->
-            val grid = findViewById<GridLayout>(id)
-            applySavedTileOrder(grid, tab)
-            for (i in 0 until grid.childCount) {
-                val tile = grid.getChildAt(i)
+        applyAllTileOrders()
+        bindExamTileBadge()
+        tileTabGrids.forEach { (_, id) ->
+            val grid0 = findViewById<GridLayout>(id)
+            for (i in 0 until grid0.childCount) {
+                val tile = grid0.getChildAt(i)
                 tile.setOnLongClickListener { v ->
                     val name = resources.getResourceEntryName(v.id)
                     val data = ClipData.newPlainText("home_tile", name)
@@ -449,11 +538,12 @@ class HomeActivity : BaseActivity() {
                         }
                         DragEvent.ACTION_DROP -> {
                             val src = e.localState as? View ?: return@setOnDragListener false
-                            if (src.parent !== grid || v.parent !== grid || src === v) {
+                            val grid = v.parent as? GridLayout ?: return@setOnDragListener true
+                            if (src.parent !== grid || src === v) {
                                 return@setOnDragListener true
                             }
                             swapTiles(grid, src, v)
-                            saveTileOrder(grid, tab)
+                            saveTileOrder(grid, tabOfGrid(grid))
                             applyHomeTileHeights()
                             val host = findViewById<View>(R.id.homePages)
                             if (host.width > 0) layoutHomePager(host.width)
@@ -578,7 +668,15 @@ class HomeActivity : BaseActivity() {
                 DailyQuestStore.gradedToday(this) <= 0)
         val questN = if (waitRecall) 0 else n
         questSummary.text = when {
-            waitRecall -> "오늘의 퀘스트 · 먼저 인출학습을 하세요."
+            waitRecall -> {
+                val reco = PhaseStore.recommendedPeriod(this)
+                val phase = PhaseStore.current(this)
+                val examDay = phase == 4 && StudyLoadStore.examPeriodsFor(this, StudyLoadStore.dowAt()) > 0
+                if (examDay) "오늘의 퀘스트 · 모의고사를 풀면 생깁니다."
+                else if (phase >= 3) "오늘의 퀘스트 · 사례 인출을 하면 생깁니다."
+                else if (reco == null) "오늘의 퀘스트 · 먼저 인출학습을 하세요."
+                else "오늘의 퀘스트 · 먼저 ${reco}교시 인출학습을 하세요."
+            }
             questN == 0 -> "오늘의 퀘스트 완료"
             else -> "오늘의 퀘스트 ${questN}개"
         }
@@ -587,10 +685,10 @@ class HomeActivity : BaseActivity() {
         val questRow = findViewById<View>(R.id.rowHomeQuestSummary)
         if (questDone) {
             questRow.setBackgroundResource(R.drawable.bg_home_quest_chip_done)
-            questSummary.setTextColor(0xFF5A3E08.toInt())
+            questSummary.setTextColor(ContextCompat.getColor(this, R.color.recommend_badge_text))
         } else {
             questRow.setBackgroundResource(R.drawable.bg_home_quest_chip)
-            questSummary.setTextColor(0xFF3A3D42.toInt())
+            questSummary.setTextColor(ContextCompat.getColor(this, R.color.quest_chip_text))
         }
         val questBusy = !questDone && !waitRecall &&
             DailyQuestStore.todayQuests(this).any { it.done || it.progress > 0 }
@@ -619,16 +717,24 @@ class HomeActivity : BaseActivity() {
             if (showAchieve) View.VISIBLE else View.GONE
         findViewById<View>(R.id.tvHomeStatStableHead).visibility =
             if (showStable) View.VISIBLE else View.GONE
+        val dual = PhaseStore.current(this) >= 4
+        findViewById<TextView>(R.id.tvHomeStatAchieveHead).text = if (dual) "개념안정" else "달성"
+        findViewById<TextView>(R.id.tvHomeStatStableHead).text = if (dual) "사례안정" else "안정"
         applyStatColumnWidths(showAchieve, showStable)
         val box = findViewById<LinearLayout>(R.id.layoutFriendStatRows)
         box.removeAllViews()
         val snap = StudyProgressStore.mastery(this)
-        val week = SkillPulseStore.weekPctDelta(this)
-        val fresh = StudyWeekStore.last7NewCount(this)
-        val streak = StudyWeekStore.studyStreak(this)
-        box.addView(statRow("나", streak, snap.fillPct, snap.stablePct, fresh, showAchieve, showStable, week.achieve, week.stable))
+        val streakRun = StudyWeekStore.studyStreakRun(this)
+        val streak = streakRun.first
+        TrophyStore.evaluate(this, snap.fillPct, snap.stable, streakRun)
+        // 페이즈에 따라 달성·안정·신규의 기준이 바뀐다. 1·2페이즈는 인출학습, 3·4페이즈는 사례.
+        val stats = PhaseStore.homeStats(this)
+        box.addView(statRow("나", streak, stats.achievePct, stats.stablePct, stats.fresh, TrophyStore.count(this), showAchieve, showStable, stats.weekAchieve, stats.weekStable))
         FriendCircle.friends.forEach { friend ->
-            box.addView(statRow(FriendCircle.displayName(this, friend), friend.streak, friend.achieve, friend.stable, friend.fresh, showAchieve, showStable, null, null))
+            val a = if (stats.dual) friend.stable else friend.achieve
+            val s = if (stats.isCase) friend.caseStable else friend.stable
+            val f = if (stats.isCase) friend.caseFresh else friend.fresh
+            box.addView(statRow(FriendCircle.displayName(this, friend), friend.streak, a, s, f, friend.trophies, showAchieve, showStable, null, null))
         }
         FriendCircle.publish(this)
     }
@@ -641,9 +747,9 @@ class HomeActivity : BaseActivity() {
         alertedFriendIds = ids
         val names = pending.joinToString(", ") { it.name }
         val message = if (pending.size == 1) {
-            "${names}님이 친구 요청을 보냈어요."
+            "${names}님이 친구 요청을 보냈습니다."
         } else {
-            "친구 요청이 ${pending.size}개 있어요. $names"
+            "친구 요청이 ${pending.size}개 있습니다. $names"
         }
         confirmChoice(message, "확인하러 가기") {
             startActivity(Intent(this, FriendActivity::class.java))
@@ -656,6 +762,7 @@ class HomeActivity : BaseActivity() {
         achieve: Int,
         stable: Int,
         fresh: Int,
+        trophies: Int,
         showAchieve: Boolean,
         showStable: Boolean,
         achieveDelta: Int?,
@@ -669,12 +776,17 @@ class HomeActivity : BaseActivity() {
         row.addView(statName(name, if (phone) 44 else 64))
         row.addView(statCell(statText("${streak}일", streak > 0, null, ""), if (phone) 1.02f else 1f))
         if (showAchieve) {
-            row.addView(statCell(statText("${achieve}%", false, achieveDelta, "%"), if (phone) 1.55f else 1f))
+            val t = if (achieve < 0) "-" else "${achieve}%"
+            row.addView(statCell(statText(t, false, achieveDelta, "%"), if (phone) 1.55f else 1f))
         }
         if (showStable) {
-            row.addView(statCell(statText("${stable}%", false, stableDelta, ""), if (phone) 1.36f else 1f))
+            val t = if (stable < 0) "-" else "${stable}%"
+            row.addView(statCell(statText(t, false, stableDelta, ""), if (phone) 1.36f else 1f))
         }
-        row.addView(statCell(statText("${fresh}장", fresh > 0, null, ""), if (phone) 0.86f else 1f))
+        val freshText = if (fresh < 0) "-" else "${fresh}장"
+        row.addView(statCell(statText(freshText, fresh > 0, null, ""), if (phone) 0.86f else 1f))
+        val trophyText = if (trophies < 0) "-" else "${trophies}개"
+        row.addView(statCell(statText(trophyText, false, null, ""), if (phone) 0.8f else 1f))
         return row
     }
 
@@ -690,6 +802,7 @@ class HomeActivity : BaseActivity() {
         if (showAchieve) weights.add(if (phone) 1.55f else 1f)
         if (showStable) weights.add(if (phone) 1.36f else 1f)
         weights.add(if (phone) 0.86f else 1f)
+        weights.add(if (phone) 0.8f else 1f)
         var index = 0
         for (i in 0 until headRow.childCount) {
             val child = headRow.getChildAt(i) as TextView
@@ -700,12 +813,12 @@ class HomeActivity : BaseActivity() {
             if (child.id == R.id.tvHomeFriendHead) {
                 lp.width = dp(if (phone) 44 else 64)
                 lp.weight = 0f
-                child.textSize = if (phone) 12f else 13f
+                child.textSize = 12f
             } else if (child.visibility == View.VISIBLE) {
                 lp.width = 0
                 lp.weight = weights[index]
                 index++
-                child.textSize = if (phone) 12f else 13f
+                child.textSize = 12f
             }
             child.layoutParams = lp
         }
@@ -714,7 +827,7 @@ class HomeActivity : BaseActivity() {
     private fun statName(name: String, widthDp: Int): TextView {
         val tv = TextView(this)
         tv.text = name
-        tv.textSize = if (phonePortraitStats()) 13f else 14f
+        tv.textSize = 12f
         tv.maxLines = 1
         tv.includeFontPadding = false
         tv.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -728,7 +841,7 @@ class HomeActivity : BaseActivity() {
         val tv = TextView(this)
         tv.text = text
         tv.gravity = Gravity.CENTER
-        tv.textSize = if (phonePortraitStats()) 13f else 14f
+        tv.textSize = 12f
         tv.maxLines = 1
         tv.includeFontPadding = false
         tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_header))

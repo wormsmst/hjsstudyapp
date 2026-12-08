@@ -53,10 +53,11 @@ class SettingsActivity : BaseActivity() {
         setupWidgetSection()
         setupGeminiSection()
         setupAccountSection()
+        setupPhaseSection()
         setupDdaySection()
-        setupMasterySection()
         setupKeepScreenSection()
         setupMissPeekSection()
+        setupRecallSideSection()
         arrangeSettingsColumns()
         findViewById<Button>(R.id.btnTtsSettings).setOnClickListener { TtsVoiceUi.open(this) }
     }
@@ -251,7 +252,7 @@ class SettingsActivity : BaseActivity() {
             startActivity(Intent(this, FriendActivity::class.java))
         }
         findViewById<Button>(R.id.btnGoogleLogout).setOnClickListener {
-            confirmChoice("이 기기에서 로그아웃할까요? 공부는 기기에 남아 있고, 클라우드 합치기는 멈춥니다.", "로그아웃") {
+            confirmChoice("이 기기에서 로그아웃하시겠습니까? 공부는 기기에 남아 있고, 클라우드 합치기는 멈춥니다.", "로그아웃") {
                 startGoogleLogout()
             }
         }
@@ -266,22 +267,49 @@ class SettingsActivity : BaseActivity() {
         }
     }
 
+    /** 공부 페이즈: 앱은 제안만 하고, 바꾸는 것은 여기서만 한다. */
+    private fun setupPhaseSection() {
+        refreshPhaseUi()
+        findViewById<Button>(R.id.btnPhaseChange).setOnClickListener { showPhasePicker() }
+    }
+
+    private fun refreshPhaseUi() {
+        val cur = PhaseStore.current(this)
+        findViewById<TextView>(R.id.tvPhaseNow).text = PhaseStore.title(cur)
+        findViewById<TextView>(R.id.tvPhaseDesc).text = PhaseStore.phase(cur).desc
+        val gate = findViewById<TextView>(R.id.tvPhaseGate)
+        val line = PhaseStore.gateLine(this)
+        gate.text = line.orEmpty()
+        gate.visibility = if (line == null) View.GONE else View.VISIBLE
+        val suggest = findViewById<TextView>(R.id.tvPhaseSuggest)
+        val s = PhaseStore.suggestion(this)
+        if (s == null) {
+            suggest.visibility = View.GONE
+        } else {
+            suggest.visibility = View.VISIBLE
+            suggest.text = "${s.reason}. ${s.target}페이즈로 넘어갈 때입니다."
+        }
+    }
+
+    private fun showPhasePicker() {
+        val cur = PhaseStore.current(this)
+        val names = PhaseStore.phases.map { "${PhaseStore.title(it.no)}\n${it.desc}" }.toTypedArray()
+        var picked = cur - 1
+        AlertDialog.Builder(this)
+            .setTitle("페이즈 바꾸기")
+            .setSingleChoiceItems(names, picked) { _, which -> picked = which }
+            .setPositiveButton("바꾸기") { _, _ ->
+                PhaseStore.set(this, picked + 1)
+                refreshPhaseUi()
+                Toast.makeText(this, "${PhaseStore.title(picked + 1)}로 바꿨습니다", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("취소", null)
+            .show()
+    }
+
     private fun setupDdaySection() {
         refreshExamDateLabel()
         findViewById<Button>(R.id.btnPickExamDate2).setOnClickListener { showExamDatePicker(2) }
-    }
-
-    private fun setupMasterySection() {
-        val achieve = findViewById<CheckBox>(R.id.cbShowAchieve)
-        val stable = findViewById<CheckBox>(R.id.cbShowStable)
-        achieve.isChecked = AppPrefs.showAchievePct(this)
-        stable.isChecked = AppPrefs.showStablePct(this)
-        achieve.setOnCheckedChangeListener { _, on ->
-            AppPrefs.setShowAchievePct(this, on)
-        }
-        stable.setOnCheckedChangeListener { _, on ->
-            AppPrefs.setShowStablePct(this, on)
-        }
     }
 
     private fun setupKeepScreenSection() {
@@ -326,16 +354,27 @@ class SettingsActivity : BaseActivity() {
         })
     }
 
+    private fun setupRecallSideSection() {
+        val rg = findViewById<RadioGroup>(R.id.rgRecallSide)
+        rg.check(
+            if (AppPrefs.recallButtonsOnRight(this)) R.id.rbRecallButtonsRight
+            else R.id.rbRecallButtonsLeft
+        )
+        rg.setOnCheckedChangeListener { _, checkedId ->
+            AppPrefs.setRecallButtonsOnRight(this, checkedId == R.id.rbRecallButtonsRight)
+        }
+    }
+
     private fun refreshExamDateLabel() {
         val d1 = AppPrefs.getExam1DateMillis(this)
         val d2 = AppPrefs.getExam2DateMillis(this)
         findViewById<TextView>(R.id.tvExamDate1Picked).text = if (d1 <= 0L) {
-            "1차 시험일을 아직 정하지 않았어요"
+            "1차 시험일을 아직 정하지 않았습니다"
         } else {
             "1차  ${DateFormatters.dateOnly(d1)}  ·  ${DdayCalculator.ddayToken(d1)}"
         }
         findViewById<TextView>(R.id.tvExamDate2Picked).text = if (d2 <= 0L) {
-            "시험일을 정하면 홈에 D-day가 나와요"
+            "시험일을 정하면 홈에 D-day가 나옵니다"
         } else {
             "${DateFormatters.dateOnly(d2)}  ·  ${DdayCalculator.ddayToken(d2)}"
         }
@@ -354,7 +393,7 @@ class SettingsActivity : BaseActivity() {
                 if (round == 1) AppPrefs.setExam1DateMillis(this, picked.timeInMillis)
                 else AppPrefs.setExam2DateMillis(this, picked.timeInMillis)
                 refreshExamDateLabel()
-                Toast.makeText(this, "시험일을 저장했어요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "시험일을 저장했습니다", Toast.LENGTH_SHORT).show()
             },
             cal.get(Calendar.YEAR),
             cal.get(Calendar.MONTH),
@@ -370,7 +409,7 @@ class SettingsActivity : BaseActivity() {
         val btnPush = findViewById<Button>(R.id.btnContentPush)
         val btnPull = findViewById<Button>(R.id.btnContentPull)
         if (user == null) {
-            tv.text = "아직 로그인하지 않았어요"
+            tv.text = "아직 로그인하지 않았습니다"
             btnLogin.visibility = View.VISIBLE
             btnLogout.visibility = View.GONE
             btnPush.visibility = View.GONE
@@ -401,14 +440,14 @@ class SettingsActivity : BaseActivity() {
             result.fold(
                 onSuccess = { email ->
                     refreshAccountUi()
-                    Toast.makeText(this@SettingsActivity, "$email 으로 로그인했어요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@SettingsActivity, "$email 으로 로그인했습니다", Toast.LENGTH_SHORT).show()
                     mergeProgressAfterLogin()
                 },
                 onFailure = { e ->
                     if (e is GetCredentialCancellationException) return@fold
                     Toast.makeText(
                         this@SettingsActivity,
-                        e.localizedMessage ?: "Google 로그인에 실패했어요",
+                        e.localizedMessage ?: "Google 로그인에 실패했습니다",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -422,7 +461,7 @@ class SettingsActivity : BaseActivity() {
             GoogleAuthHelper.signOut(this@SettingsActivity)
             setAccountBusy(false)
             refreshAccountUi()
-            Toast.makeText(this@SettingsActivity, "로그아웃했어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this@SettingsActivity, "로그아웃했습니다", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -448,7 +487,7 @@ class SettingsActivity : BaseActivity() {
             return
         }
         confirmChoice(
-            "이 기기의 본문·사례 수정을 클라우드에 올릴까요? 지금 올라 있는 본문은 이전 버전으로 최대 5개 남겨 두어요.",
+            "이 기기의 본문·사례 수정을 클라우드에 올리시겠습니까? 지금 올라 있는 본문은 이전 버전으로 최대 5개 남겨 둡니다.",
             "올리기"
         ) {
             setAccountBusy(true)
@@ -457,7 +496,7 @@ class SettingsActivity : BaseActivity() {
                     setAccountBusy(false)
                     Toast.makeText(
                         this,
-                        if (ok) message ?: "올렸어요" else "올리기 실패: ${message ?: ""}",
+                        if (ok) message ?: "올렸습니다" else "올리기 실패: ${message ?: ""}",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -479,7 +518,7 @@ class SettingsActivity : BaseActivity() {
                     return@runOnUiThread
                 }
                 if (list.isEmpty()) {
-                    Toast.makeText(this, "받아올 본문 백업이 없어요. 먼저 올려 주세요", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "받아올 본문 백업이 없습니다. 먼저 올려 주세요", Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
                 val labels = list.mapIndexed { i, rev ->
@@ -491,7 +530,7 @@ class SettingsActivity : BaseActivity() {
                     .setItems(labels) { _, which ->
                         val picked = list[which]
                         confirmChoice(
-                            "${labels[which]} 본문으로 이 기기를 덮어쓸까요? 여기서만 고친 본문은 사라질 수 있어요.",
+                            "${labels[which]} 본문으로 이 기기를 덮어쓰시겠습니까? 여기서만 고친 본문은 사라질 수 있습니다.",
                             "받기"
                         ) {
                             setAccountBusy(true)
@@ -500,7 +539,7 @@ class SettingsActivity : BaseActivity() {
                                     setAccountBusy(false)
                                     Toast.makeText(
                                         this,
-                                        if (ok) message ?: "받았어요" else "받기 실패: ${message ?: ""}",
+                                        if (ok) message ?: "받았습니다" else "받기 실패: ${message ?: ""}",
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }

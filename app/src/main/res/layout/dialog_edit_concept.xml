@@ -14,7 +14,7 @@
             android:layout_height="wrap_content"
             android:text="제목"
             android:textColor="@color/text_sub"
-            android:textSize="12sp"/>
+            android:textSize="@dimen/text_aux"/>
 
         <EditText
             android:id="@+id/etConceptTitle"
@@ -31,7 +31,7 @@
             android:paddingBottom="8dp"
             android:text="출제가능성  설정"
             android:textColor="@color/accent"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_body"
             android:textStyle="bold"/>
 
         <TextView
@@ -40,7 +40,7 @@
             android:layout_marginTop="12dp"
             android:text="본문"
             android:textColor="@color/text_sub"
-            android:textSize="12sp"/>
+            android:textSize="@dimen/text_aux"/>
 
         <EditText
             android:id="@+id/etConceptBody"
@@ -57,7 +57,7 @@
             android:layout_marginTop="12dp"
             android:text="헷갈림"
             android:textColor="@color/text_sub"
-            android:textSize="12sp"/>
+            android:textSize="@dimen/text_aux"/>
 
         <EditText
             android:id="@+id/etConceptConfuse"

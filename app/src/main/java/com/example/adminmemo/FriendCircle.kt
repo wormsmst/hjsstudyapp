@@ -13,7 +13,12 @@ data class FriendStat(
     val streak: Int,
     val achieve: Int,
     val stable: Int,
-    val fresh: Int
+    val fresh: Int,
+    /** 트로피를 아직 올리지 않은 친구는 -1. */
+    val trophies: Int = -1,
+    /** 사례 기준 수치. 아직 올리지 않은 친구는 -1. */
+    val caseStable: Int = -1,
+    val caseFresh: Int = -1
 )
 
 data class FriendRequest(
@@ -103,7 +108,11 @@ object FriendCircle {
         val streak = StudyWeekStore.studyStreak(context)
         val mastery = StudyProgressStore.mastery(context)
         val fresh = StudyWeekStore.last7NewCount(context)
-        val payload = "$name|$streak|${mastery.fillPct}|${mastery.stablePct}|$fresh"
+        val trophies = TrophyStore.count(context)
+        val case = PhaseStore.caseSnap(context)
+        val caseFresh = PhaseStore.caseFresh7(context)
+        val payload = "$name|$streak|${mastery.fillPct}|${mastery.stablePct}|$fresh|$trophies" +
+            "|${case.stablePct}|$caseFresh"
         if (payload == lastPayload) return
         lastPayload = payload
         val ref = db.collection("shareStats").document(uid)
@@ -114,6 +123,9 @@ object FriendCircle {
                 "achieve" to mastery.fillPct,
                 "stable" to mastery.stablePct,
                 "fresh" to fresh,
+                "trophies" to trophies,
+                "caseStable" to case.stablePct,
+                "caseFresh" to caseFresh,
                 "updatedAt" to System.currentTimeMillis(),
                 "code" to (snap.getString("code") ?: code)
             )
@@ -124,7 +136,7 @@ object FriendCircle {
 
     fun ensureCode(onReady: (String) -> Unit, onError: (String) -> Unit) {
         val uid = auth.currentUser?.uid ?: run {
-            onError("로그인 후 친구를 추가할 수 있어요")
+            onError("로그인 후 친구를 추가할 수 있습니다")
             return
         }
         val ref = db.collection("shareStats").document(uid)
@@ -138,13 +150,13 @@ object FriendCircle {
             }
             claimCode(uid, 0, onReady, onError)
         }.addOnFailureListener {
-            onError("코드를 만들지 못했어요")
+            onError("코드를 만들지 못했습니다")
         }
     }
 
     fun requestByCode(context: Context, raw: String, onDone: (String) -> Unit) {
         val uid = auth.currentUser?.uid ?: run {
-            onDone("로그인 후 친구를 추가할 수 있어요")
+            onDone("로그인 후 친구를 추가할 수 있습니다")
             return
         }
         val typed = raw.trim().uppercase()
@@ -156,22 +168,22 @@ object FriendCircle {
             .addOnSuccessListener { snap ->
                 val to = snap.getString("uid").orEmpty()
                 if (to.isBlank()) {
-                    onDone("없는 코드예요")
+                    onDone("없는 코드입니다")
                     return@addOnSuccessListener
                 }
                 if (to == uid) {
-                    onDone("내 코드예요")
+                    onDone("내 코드입니다")
                     return@addOnSuccessListener
                 }
                 db.collection("shareStats").document(uid).get()
                     .addOnSuccessListener { mine ->
                         val have = uids(mine)
                         if (to in have) {
-                            onDone("이미 친구예요")
+                            onDone("이미 친구입니다")
                             return@addOnSuccessListener
                         }
                         if (have.size >= MAX) {
-                            onDone("친구는 3명까지예요")
+                            onDone("친구는 3명까지입니다")
                             return@addOnSuccessListener
                         }
                         val req = hashMapOf(
@@ -182,11 +194,11 @@ object FriendCircle {
                         )
                         db.collection("friendRequests").document("${uid}_$to")
                             .set(req)
-                            .addOnSuccessListener { onDone("요청을 보냈어요. 상대가 수락하면 보여요") }
-                            .addOnFailureListener { onDone("요청을 보내지 못했어요") }
+                            .addOnSuccessListener { onDone("요청을 보냈습니다. 상대가 수락하면 보입니다") }
+                            .addOnFailureListener { onDone("요청을 보내지 못했습니다") }
                     }
             }
-            .addOnFailureListener { onDone("코드를 확인하지 못했어요") }
+            .addOnFailureListener { onDone("코드를 확인하지 못했습니다") }
     }
 
     fun accept(fromUid: String, onDone: (String) -> Unit) {
@@ -207,11 +219,11 @@ object FriendCircle {
                         "friendUids" to emptyList<String>()
                     )
                 ).addOnSuccessListener { accept(fromUid, onDone) }
-                    .addOnFailureListener { onDone("수락하지 못했어요") }
+                    .addOnFailureListener { onDone("수락하지 못했습니다") }
                 return@addOnSuccessListener
             }
             acceptNow(me, req, fromUid, onDone)
-        }.addOnFailureListener { onDone("수락하지 못했어요") }
+        }.addOnFailureListener { onDone("수락하지 못했습니다") }
     }
 
     private fun acceptNow(
@@ -232,11 +244,11 @@ object FriendCircle {
             "ok"
         }.addOnSuccessListener { result ->
             onDone(when (result) {
-                "full" -> "친구는 3명까지예요"
-                "gone" -> "요청이 없어요"
-                else -> "친구로 연결했어요"
+                "full" -> "친구는 3명까지입니다"
+                "gone" -> "요청이 없습니다"
+                else -> "친구로 연결했습니다"
             })
-        }.addOnFailureListener { onDone("수락하지 못했어요") }
+        }.addOnFailureListener { onDone("수락하지 못했습니다") }
     }
 
     fun decline(fromUid: String) {
@@ -256,13 +268,13 @@ object FriendCircle {
             if (tx.get(a).exists()) tx.delete(a)
             if (tx.get(b).exists()) tx.delete(b)
             null
-        }.addOnSuccessListener { onDone("친구를 끊었어요") }
-            .addOnFailureListener { onDone("끊지 못했어요") }
+        }.addOnSuccessListener { onDone("친구를 끊었습니다") }
+            .addOnFailureListener { onDone("끊지 못했습니다") }
     }
 
     private fun claimCode(uid: String, attempt: Int, onReady: (String) -> Unit, onError: (String) -> Unit) {
         if (attempt > 4) {
-            onError("코드를 만들지 못했어요")
+            onError("코드를 만들지 못했습니다")
             return
         }
         val next = buildString(6) { repeat(6) { append(ALPHABET[Random.nextInt(ALPHABET.length)]) } }
@@ -292,9 +304,9 @@ object FriendCircle {
                             code = next
                             onReady(next)
                         }
-                        .addOnFailureListener { onError("코드를 저장하지 못했어요") }
+                        .addOnFailureListener { onError("코드를 저장하지 못했습니다") }
                 }
-            }.addOnFailureListener { onError("코드를 만들지 못했어요") }
+            }.addOnFailureListener { onError("코드를 만들지 못했습니다") }
         }
     }
 
@@ -384,7 +396,10 @@ object FriendCircle {
                         streak = (snap.getLong("streak") ?: 0L).toInt(),
                         achieve = (snap.getLong("achieve") ?: 0L).toInt(),
                         stable = (snap.getLong("stable") ?: 0L).toInt(),
-                        fresh = (snap.getLong("fresh") ?: 0L).toInt()
+                        fresh = (snap.getLong("fresh") ?: 0L).toInt(),
+                        trophies = (snap.getLong("trophies") ?: -1L).toInt(),
+                        caseStable = (snap.getLong("caseStable") ?: -1L).toInt(),
+                        caseFresh = (snap.getLong("caseFresh") ?: -1L).toInt()
                     )
                 }
                 friends = want.mapNotNull { friendStats[it] }

@@ -97,12 +97,12 @@ class OutlineScanActivity : BaseActivity() {
         started = true
         queue = loadQueue()
         if (queue.isEmpty()) {
-            Toast.makeText(this, "훑을 장이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "훑을 장이 없습니다", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         setContentView(R.layout.activity_outline_scan)
-        confirmLeaveOnBack("빠른 훑기를 그만둘까요? 다음에 이어서 넘길 수 있어요.") {
+        confirmLeaveOnBack("빠른 훑기를 그만두시겠습니까? 다음에 이어서 넘길 수 있습니다.") {
             index < queue.size
         }
         findViewById<View>(R.id.btnScanPrev).setOnClickListener { turnPage(-1) }
@@ -306,7 +306,7 @@ class OutlineScanActivity : BaseActivity() {
                 majorCard(
                     listOf(
                         headingView(
-                            "이 장은 목차 번호가 없어요. 제목만 보고 넘기세요.",
+                            "이 장은 목차 번호가 없습니다. 제목만 보고 넘기세요.",
                             0,
                             d,
                             firstInGroup = true,
@@ -496,7 +496,7 @@ class OutlineScanActivity : BaseActivity() {
         val phonePort = !land && resources.configuration.smallestScreenWidthDp < 600
         val floor = resources.getDimensionPixelSize(R.dimen.btn_min_height)
         val h = when {
-            land -> floor * 2
+            land -> resources.getDimensionPixelSize(R.dimen.btn_pair_height)
             phonePort -> resources.getDimensionPixelSize(R.dimen.recall_phone_port_btn_height)
             else -> floor
         }

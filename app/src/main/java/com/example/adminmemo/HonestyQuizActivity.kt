@@ -48,12 +48,12 @@ class HonestyQuizActivity : BaseActivity() {
             btnAction = findViewById(R.id.btnHonestyAction)
 
             findViewById<ImageButton>(R.id.btnHonestyBack).setOnClickListener {
-                confirmChoice("퀴즈를 나갈까요?", "나가기") { finish() }
+                confirmChoice("퀴즈를 나가시겠습니까?", "나가기") { finish() }
             }
-            confirmLeaveOnBack("퀴즈를 나갈까요?")
+            confirmLeaveOnBack("퀴즈를 나가시겠습니까?")
             findViewById<Button>(R.id.btnHonestyViewBody).setOnClickListener {
                 currentCard?.let { card ->
-                    val fullText = reflowBody(card.back.ifBlank { card.front.ifBlank { "본문 내용이 없어요" } })
+                    val fullText = reflowBody(card.back.ifBlank { card.front.ifBlank { "본문 내용이 없습니다" } })
                     AlertDialog.Builder(this)
                         .setTitle("📖 [${card.topicTitle}] 모범답안 본문")
                         .setMessage(fullText)
@@ -73,7 +73,7 @@ class HonestyQuizActivity : BaseActivity() {
             }
 
             if (conceptCards.isEmpty()) {
-                Toast.makeText(this, "학습할 카드가 부족해요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "학습할 카드가 부족합니다", Toast.LENGTH_SHORT).show()
                 finish()
                 return
             }
@@ -122,7 +122,7 @@ class HonestyQuizActivity : BaseActivity() {
 
     private fun loadNextQuestion() {
         if (conceptCards.isEmpty()) {
-            Toast.makeText(this, "모든 문제를 풀었어요! 🎉", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "모든 문제를 풀었습니다! 🎉", Toast.LENGTH_SHORT).show()
             finish()
             return
         }

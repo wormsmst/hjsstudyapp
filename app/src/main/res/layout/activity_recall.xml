@@ -13,12 +13,17 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
+        <LinearLayout
+            android:id="@+id/layoutRecallLeft"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
         <ScrollView
             android:id="@+id/svRecallLeft"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:fillViewport="true"
+            android:layout_height="wrap_content"
+            android:fillViewport="false"
             android:padding="16dp">
 
             <LinearLayout
@@ -30,7 +35,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     app:cardBackgroundColor="@color/tile_today"
-                    app:cardCornerRadius="20dp"
+                    app:cardCornerRadius="@dimen/radius_card"
                     app:cardElevation="0dp">
 
                     <LinearLayout
@@ -55,7 +60,7 @@
                                 android:ellipsize="end"
                                 android:maxLines="1"
                                 android:textColor="@color/text_on_tile"
-                                android:textSize="13sp"/>
+                                android:textSize="@dimen/text_aux"/>
 
                             <TextView
                                 android:id="@+id/tvRecallProgress"
@@ -63,7 +68,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="10dp"
                                 android:textColor="@color/text_on_tile"
-                                android:textSize="15sp"
+                                android:textSize="@dimen/text_body"
                                 android:textStyle="bold"/>
                         </LinearLayout>
 
@@ -75,7 +80,7 @@
                             android:includeFontPadding="false"
                             android:lineSpacingExtra="1dp"
                             android:textColor="@color/text_on_tile"
-                            android:textSize="22sp"
+                            android:textSize="@dimen/text_tile"
                             android:textStyle="bold"/>
 
                         <TextView
@@ -85,7 +90,7 @@
                             android:layout_marginTop="8dp"
                             android:lineSpacingExtra="3dp"
                             android:textColor="@color/accent"
-                            android:textSize="12sp"
+                            android:textSize="@dimen/text_aux"
                             android:textStyle="bold"
                             android:visibility="gone"/>
 
@@ -97,7 +102,7 @@
                             android:alpha="0.78"
                             android:lineSpacingExtra="3dp"
                             android:textColor="@color/text_on_tile"
-                            android:textSize="13sp"/>
+                            android:textSize="@dimen/text_aux"/>
 
                         <TextView
                             android:id="@+id/tvRecallTimer"
@@ -105,7 +110,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
                             android:textColor="@color/text_on_tile"
-                            android:textSize="16sp"
+                            android:textSize="@dimen/text_body"
                             android:textStyle="bold"/>
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -135,10 +140,27 @@
                         android:lineSpacingExtra="4dp"
                         android:textColor="@color/text_main"
                         android:textIsSelectable="true"
-                        android:textSize="14sp"/>
+                        android:textSize="@dimen/text_body"/>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
+
+        <ScrollView
+            android:id="@+id/layoutRecallButtonDock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/layoutRecallButtonDockInner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="bottom"
+                android:orientation="vertical"/>
+        </ScrollView>
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/layoutRecallRight"
@@ -192,7 +214,7 @@
                             android:lineSpacingExtra="4dp"
                             android:textColor="@color/text_main"
                             android:textIsSelectable="true"
-                            android:textSize="14sp"/>
+                            android:textSize="@dimen/text_body"/>
                     </LinearLayout>
                 </LinearLayout>
             </ScrollView>
@@ -206,7 +228,7 @@
                 android:paddingRight="16dp"
                 android:paddingBottom="4dp"
                 android:textColor="@color/text_sub"
-                android:textSize="13sp"
+                android:textSize="@dimen/text_aux"
                 android:visibility="gone"/>
 
             <LinearLayout
@@ -237,7 +259,7 @@
                     style="@style/Widget.AdminMemo.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/btn_gap"
                     android:text="본문 보기"
                     android:visibility="gone"/>
 
@@ -246,7 +268,7 @@
                     style="@style/Widget.AdminMemo.Button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/btn_gap"
                     android:enabled="false"
                     android:text="항목을 모두 고르세요"
                     android:visibility="gone"/>
@@ -263,9 +285,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="6dp"
-                        android:text="어디가 막혔나요? 뼈대면 본문으로, 단어면 반복으로 갑니다."
+                        android:text="어디가 막혔습니까? 뼈대면 본문으로, 단어면 반복으로 갑니다."
                         android:textColor="@color/text_sub"
-                        android:textSize="13sp"/>
+                        android:textSize="@dimen/text_aux"/>
 
                     <LinearLayout
                         android:layout_width="match_parent"

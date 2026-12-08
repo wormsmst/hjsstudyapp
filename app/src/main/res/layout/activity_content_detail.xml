@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:textColor="@color/text_sub"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_body"
             android:textStyle="bold"
             android:text="1 / 1"/>
 
@@ -87,7 +87,7 @@
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
                     android:textColor="@color/accent"
-                    android:textSize="12sp"
+                    android:textSize="@dimen/text_aux"
                     android:textStyle="bold"/>
 
                 <TextView
@@ -97,7 +97,7 @@
                     android:layout_marginTop="4dp"
                     android:layout_marginBottom="10dp"
                     android:textColor="@color/text_main"
-                    android:textSize="21sp"
+                    android:textSize="@dimen/text_tile"
                     android:textStyle="bold"
                     android:lineSpacingExtra="2dp"/>
 
@@ -109,7 +109,7 @@
                     android:layout_marginBottom="10dp"
                     android:lineSpacingExtra="2dp"
                     android:textColor="@color/accent"
-                    android:textSize="13sp"
+                    android:textSize="@dimen/text_aux"
                     android:textStyle="bold"
                     android:visibility="gone"/>
 
@@ -126,7 +126,7 @@
                         android:layout_gravity="center_vertical"
                         android:text="암기정도"
                         android:textColor="@color/text_sub"
-                        android:textSize="11sp"/>
+                        android:textSize="@dimen/text_aux"/>
 
                     <TextView android:id="@+id/star1" style="@style/MemoryStar"/>
                     <TextView android:id="@+id/star2" style="@style/MemoryStar"/>
@@ -141,7 +141,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="16dp"
                     android:visibility="gone"
-                    app:cardCornerRadius="14dp"
+                    app:cardCornerRadius="@dimen/radius_row"
                     app:cardElevation="0dp"
                     app:cardBackgroundColor="@color/text_on_header_muted">
 
@@ -152,7 +152,7 @@
                         android:padding="14dp"
                         android:textColor="@color/primary"
                         android:textStyle="bold"
-                        android:textSize="16sp"/>
+                        android:textSize="@dimen/text_body"/>
                 </androidx.cardview.widget.CardView>
 
                 <TextView
@@ -161,7 +161,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:textColor="@color/text_main"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/text_body"
                     android:lineSpacingExtra="7dp"
                     android:letterSpacing="0.01"
                     android:textIsSelectable="true"/>
@@ -192,7 +192,7 @@
             android:id="@+id/viewDetailGutter"
             android:layout_width="1dp"
             android:layout_height="match_parent"
-            android:background="#22808080"
+            android:background="@color/overlay_line"
             android:visibility="gone"/>
 
         <ScrollView
@@ -214,7 +214,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_main"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/text_body"
                     android:lineSpacingExtra="7dp"
                     android:letterSpacing="0.01"
                     android:textIsSelectable="true"
@@ -238,7 +238,7 @@
                     android:layout_height="wrap_content"
                     android:text="📝 내 메모"
                     android:textColor="@color/text_sub"
-                    android:textSize="13sp"
+                    android:textSize="@dimen/text_aux"
                     android:textStyle="bold"
                     android:layout_marginBottom="6dp"/>
 
@@ -248,18 +248,18 @@
                     android:layout_height="wrap_content"
                     android:minLines="3"
                     android:gravity="top"
-                    android:background="#14808080"
+                    android:background="@color/overlay_weak"
                     android:padding="12dp"
                     android:hint="이 주제에 대한 메모를 남겨보세요"
                     android:textColor="@color/text_main"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/text_body"/>
 
                 <Button
                     android:id="@+id/btnQuestWrite"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/btn_min_height"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/btn_gap"
                     android:visibility="gone"
                     android:text="종이에 1회 씀"/>
 
@@ -268,7 +268,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/btn_gap"
                     android:text="💾 메모 저장"/>
                 </LinearLayout>
             </LinearLayout>
@@ -292,7 +292,7 @@
             android:layout_weight="1"
             android:layout_marginEnd="8dp"
             android:minWidth="0dp"
-            android:minHeight="48dp"
+            android:minHeight="@dimen/btn_min_height"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingStart="4dp"
@@ -312,7 +312,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:minWidth="0dp"
-            android:minHeight="48dp"
+            android:minHeight="@dimen/btn_min_height"
             android:paddingTop="10dp"
             android:paddingBottom="10dp"
             android:paddingStart="4dp"

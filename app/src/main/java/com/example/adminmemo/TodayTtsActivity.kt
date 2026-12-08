@@ -43,13 +43,13 @@ class TodayTtsActivity : BaseActivity() {
         findViewById<Button>(R.id.btnTodayStop).setOnClickListener { StudyTtsService.stop(this) }
         findViewById<Button>(R.id.btnTodayReshuffle).setOnClickListener {
             if (selectedDate != TodayTtsStore.todayKey()) {
-                Toast.makeText(this, "지난 날짜는 그대로 보관해요. 오늘만 다시 뽑을 수 있어요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "지난 날짜는 그대로 보관합니다. 오늘만 다시 뽑을 수 있습니다", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             StudyTtsService.stop(this)
             TodayTtsStore.current(this, forceNew = true)
             bind()
-            Toast.makeText(this, "오늘 카드를 다시 뽑았어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "오늘 카드를 다시 뽑았습니다", Toast.LENGTH_SHORT).show()
         }
         StudyTtsHub.addListener(ttsListener)
         bind()
@@ -96,7 +96,7 @@ class TodayTtsActivity : BaseActivity() {
         findViewById<Button>(R.id.btnTodayReshuffle).isEnabled = isToday
         val pick = TodayTtsStore.get(this, selectedDate)
         findViewById<TextView>(R.id.tvTodayTtsReason).text =
-            pick?.reason ?: "이 날짜에 보관한 듣기가 없어요"
+            pick?.reason ?: "이 날짜에 보관한 듣기가 없습니다"
         findViewById<TextView>(R.id.tvTodayCardHeader).text =
             "${TodayTtsStore.displayDate(selectedDate)} 카드"
         bindCards(pick?.ids.orEmpty())
@@ -142,7 +142,7 @@ class TodayTtsActivity : BaseActivity() {
         tv.layoutParams = lp
         tv.gravity = Gravity.CENTER
         tv.text = label
-        tv.textSize = 13f
+        tv.textSize = 12f
         tv.setTypeface(tv.typeface, if (on) Typeface.BOLD else Typeface.NORMAL)
         tv.setPadding((14 * d).toInt(), (8 * d).toInt(), (14 * d).toInt(), (8 * d).toInt())
         tv.background = ContextCompat.getDrawable(
@@ -188,7 +188,7 @@ class TodayTtsActivity : BaseActivity() {
             val title = TextView(this)
             title.text = card.topicTitle.ifBlank { card.title }
             title.setTextColor(ContextCompat.getColor(this, R.color.text_main))
-            title.textSize = 16f
+            title.textSize = 15f
             title.setTypeface(title.typeface, Typeface.BOLD)
             val tlp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -214,9 +214,9 @@ class TodayTtsActivity : BaseActivity() {
             val bit = if (st.paused) "일시정지" else "지금 읽는 중"
             "$bit  ${st.index + 1}/${st.ids.size}  ·  ${st.pass}/${st.repeat}회  ·  ${st.title}"
         } else if (selectedDate == TodayTtsStore.todayKey()) {
-            "제목을 듣고 ${AppPrefs.getTtsThinkSeconds(this)}초 쉰 뒤, 본문을 읽어 드려요"
+            "제목을 듣고 ${AppPrefs.getTtsThinkSeconds(this)}초 쉰 뒤, 본문을 읽어 드립니다"
         } else {
-            "이 날짜 묶음을 다시 들을 수 있어요"
+            "이 날짜 묶음을 다시 들을 수 있습니다"
         }
         findViewById<Button>(R.id.btnTodayPlay).text =
             if (onThis && st.playing) "일시정지" else "사연처럼 듣기"
@@ -225,7 +225,7 @@ class TodayTtsActivity : BaseActivity() {
     private fun startShow() {
         val ids = TodayTtsStore.get(this, selectedDate)?.ids.orEmpty()
         if (ids.isEmpty()) {
-            Toast.makeText(this, "들을 카드가 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "들을 카드가 없습니다", Toast.LENGTH_SHORT).show()
             return
         }
         val st = StudyTtsHub.state

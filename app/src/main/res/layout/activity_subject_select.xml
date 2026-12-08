@@ -29,7 +29,7 @@
             android:layout_weight="1"
             android:text="과목 선택"
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
     </LinearLayout>
 
@@ -41,7 +41,7 @@
         android:paddingBottom="12dp"
         android:text="과목은 「학습내용 관리」에서 본문을 넣으면 늘어납니다."
         android:textColor="@color/text_sub"
-        android:textSize="12sp"/>
+        android:textSize="@dimen/text_aux"/>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvSubjects"

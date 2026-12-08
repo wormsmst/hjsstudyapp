@@ -31,7 +31,7 @@
                     android:layout_height="wrap_content"
                     android:text="퀘스트"
                     android:textColor="@color/text_main"
-                    android:textSize="22sp"
+                    android:textSize="@dimen/text_tile"
                     android:textStyle="bold"/>
 
                 <include
@@ -50,18 +50,19 @@
                     android:visibility="gone">
 
                     <TextView
+                        android:id="@+id/tvQuestEmptyMsg"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="아직 할 일이 없습니다. 「인출학습」을 먼저 하면, 막힌 장이 퀘스트로 등록됩니다."
                         android:textColor="@color/text_main"
-                        android:textSize="15sp"/>
+                        android:textSize="@dimen/text_body"/>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnQuestGoRecall"
                         style="@style/Widget.AdminMemo.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="@dimen/btn_gap"
                         android:text="인출 시작"/>
                 </LinearLayout>
 
@@ -71,7 +72,7 @@
                     android:layout_marginTop="18dp"
                     android:text="오늘"
                     android:textColor="@color/text_main"
-                    android:textSize="17sp"
+                    android:textSize="@dimen/text_section"
                     android:textStyle="bold"/>
 
                 <LinearLayout
@@ -86,7 +87,7 @@
                     style="@style/Widget.AdminMemo.Button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/btn_gap"
                     android:text="채운 장 다시 인출"
                     android:visibility="gone"/>
 
@@ -96,7 +97,7 @@
                     android:layout_marginTop="18dp"
                     android:text="밀린 퀘스트"
                     android:textColor="@color/text_main"
-                    android:textSize="17sp"
+                    android:textSize="@dimen/text_section"
                     android:textStyle="bold"/>
 
                 <LinearLayout
@@ -120,7 +121,7 @@
                         android:layout_weight="1"
                         android:text="이번 달 미인출"
                         android:textColor="@color/text_main"
-                        android:textSize="17sp"
+                        android:textSize="@dimen/text_section"
                         android:textStyle="bold"/>
 
                     <com.google.android.material.button.MaterialButton
@@ -131,9 +132,9 @@
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:minHeight="@dimen/btn_min_height"
+                        android:minHeight="@dimen/btn_sub_height"
                         android:text="인출하기"
-                        android:textSize="13sp"/>
+                        android:textSize="@dimen/text_aux"/>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -159,12 +160,13 @@
 
                     <TextView
                         android:id="@+id/btnQuestPrevMonth"
+                        android:contentDescription="이전 달"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:padding="8dp"
                         android:text="‹"
                         android:textColor="@color/text_main"
-                        android:textSize="22sp"/>
+                        android:textSize="@dimen/text_tile"/>
 
                     <TextView
                         android:id="@+id/tvQuestMonth"
@@ -173,17 +175,18 @@
                         android:layout_weight="1"
                         android:gravity="center"
                         android:textColor="@color/text_main"
-                        android:textSize="16sp"
+                        android:textSize="@dimen/text_section"
                         android:textStyle="bold"/>
 
                     <TextView
                         android:id="@+id/btnQuestNextMonth"
+                        android:contentDescription="다음 달"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:padding="8dp"
                         android:text="›"
                         android:textColor="@color/text_main"
-                        android:textSize="22sp"/>
+                        android:textSize="@dimen/text_tile"/>
                 </LinearLayout>
 
                 <GridLayout
@@ -217,7 +220,7 @@
                             android:maxLines="2"
                             android:text="퀘스트 완료"
                             android:textColor="@color/text_sub"
-                            android:textSize="12sp"/>
+                            android:textSize="@dimen/text_aux"/>
                     </LinearLayout>
 
                     <LinearLayout
@@ -238,7 +241,7 @@
                             android:maxLines="2"
                             android:text="인출함"
                             android:textColor="@color/text_sub"
-                            android:textSize="12sp"/>
+                            android:textSize="@dimen/text_aux"/>
                     </LinearLayout>
 
                     <LinearLayout
@@ -259,7 +262,7 @@
                             android:maxLines="2"
                             android:text="학습 없음"
                             android:textColor="@color/text_sub"
-                            android:textSize="12sp"/>
+                            android:textSize="@dimen/text_aux"/>
                     </LinearLayout>
                 </LinearLayout>
 

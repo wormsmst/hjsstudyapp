@@ -28,7 +28,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:cardBackgroundColor="@color/tile_today"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="@dimen/radius_card"
             app:cardElevation="0dp">
 
             <LinearLayout
@@ -42,7 +42,7 @@
                     android:layout_height="wrap_content"
                     android:text="🎙️  오늘의 사연"
                     android:textColor="@color/text_on_tile"
-                    android:textSize="22sp"
+                    android:textSize="@dimen/text_tile"
                     android:textStyle="bold"/>
 
                 <TextView
@@ -52,7 +52,7 @@
                     android:layout_marginTop="8dp"
                     android:lineSpacingExtra="3dp"
                     android:textColor="@color/text_on_tile"
-                    android:textSize="14sp"/>
+                    android:textSize="@dimen/text_body"/>
 
                 <TextView
                     android:id="@+id/tvTodayTtsNow"
@@ -63,7 +63,7 @@
                     android:paddingHorizontal="12dp"
                     android:paddingVertical="8dp"
                     android:textColor="@color/text_main"
-                    android:textSize="13sp"/>
+                    android:textSize="@dimen/text_aux"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
@@ -74,7 +74,7 @@
             android:layout_marginBottom="8dp"
             android:text="날짜"
             android:textColor="@color/text_sub"
-            android:textSize="13sp"
+            android:textSize="@dimen/text_aux"
             android:textStyle="bold"/>
 
         <HorizontalScrollView
@@ -94,7 +94,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             app:cardBackgroundColor="@color/bg_card"
-            app:cardCornerRadius="20dp"
+            app:cardCornerRadius="@dimen/radius_card"
             app:cardElevation="1dp">
 
             <LinearLayout
@@ -108,7 +108,7 @@
                     android:layout_height="wrap_content"
                     android:text="오늘 묶음"
                     android:textColor="@color/text_main"
-                    android:textSize="16sp"
+                    android:textSize="@dimen/text_section"
                     android:textStyle="bold"/>
 
                 <LinearLayout
@@ -129,7 +129,7 @@
                             android:layout_height="wrap_content"
                             android:text="카드 수"
                             android:textColor="@color/text_sub"
-                            android:textSize="12sp"/>
+                            android:textSize="@dimen/text_aux"/>
 
                         <TextView
                             android:id="@+id/tvTodayCount"
@@ -137,26 +137,28 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:textColor="@color/text_main"
-                            android:textSize="17sp"
+                            android:textSize="@dimen/text_section"
                             android:textStyle="bold"/>
                     </LinearLayout>
 
                     <TextView
                         android:id="@+id/btnCountMinus"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:contentDescription="카드 수 줄이기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:background="@drawable/bg_stepper"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="−"
                         android:textColor="@color/text_main"
-                        android:textSize="20sp"/>
+                        android:textSize="@dimen/text_tile"/>
 
                     <TextView
                         android:id="@+id/btnCountPlus"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:contentDescription="카드 수 늘리기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/bg_stepper"
                         android:clickable="true"
@@ -164,7 +166,7 @@
                         android:gravity="center"
                         android:text="+"
                         android:textColor="@color/text_main"
-                        android:textSize="20sp"/>
+                        android:textSize="@dimen/text_tile"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -185,7 +187,7 @@
                             android:layout_height="wrap_content"
                             android:text="한 장 반복"
                             android:textColor="@color/text_sub"
-                            android:textSize="12sp"/>
+                            android:textSize="@dimen/text_aux"/>
 
                         <TextView
                             android:id="@+id/tvTodayRepeat"
@@ -193,26 +195,28 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:textColor="@color/text_main"
-                            android:textSize="17sp"
+                            android:textSize="@dimen/text_section"
                             android:textStyle="bold"/>
                     </LinearLayout>
 
                     <TextView
                         android:id="@+id/btnRepeatMinus"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:contentDescription="반복 횟수 줄이기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:background="@drawable/bg_stepper"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="−"
                         android:textColor="@color/text_main"
-                        android:textSize="20sp"/>
+                        android:textSize="@dimen/text_tile"/>
 
                     <TextView
                         android:id="@+id/btnRepeatPlus"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:contentDescription="반복 횟수 늘리기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/bg_stepper"
                         android:clickable="true"
@@ -220,7 +224,7 @@
                         android:gravity="center"
                         android:text="+"
                         android:textColor="@color/text_main"
-                        android:textSize="20sp"/>
+                        android:textSize="@dimen/text_tile"/>
                 </LinearLayout>
 
                 <TextView
@@ -228,9 +232,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="목소리, 속도, 생각 시간, 신호음은 설정에서 바꿔요."
+                    android:text="목소리, 속도, 생각 시간, 신호음은 설정에서 바꿉니다."
                     android:textColor="@color/text_sub"
-                    android:textSize="12sp"/>
+                    android:textSize="@dimen/text_aux"/>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
@@ -281,7 +285,7 @@
             android:layout_marginBottom="8dp"
             android:text="들을 카드"
             android:textColor="@color/text_main"
-            android:textSize="16sp"
+            android:textSize="@dimen/text_section"
             android:textStyle="bold"/>
 
         <LinearLayout

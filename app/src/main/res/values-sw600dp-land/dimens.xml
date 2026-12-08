@@ -1,10 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <dimen name="home_screen_tile_min">257dp</dimen>
-    <dimen name="settings_account_btn_height">146dp</dimen>
-    <dimen name="settings_logout_btn_height">146dp</dimen>
+    <dimen name="settings_account_btn_height">@dimen/btn_mid_height</dimen>
+    <dimen name="settings_logout_btn_height">@dimen/btn_mid_height</dimen>
     <dimen name="subject_tile_min">224dp</dimen>
     <dimen name="recall_pick_tile_min">224dp</dimen>
     <dimen name="home_tile_icon_text_gap">4dp</dimen>
-    <dimen name="home_tab_pill_min">120dp</dimen>
+    <dimen name="home_tile_icon">62dp</dimen>
+    <dimen name="home_tab_pill_min">168dp</dimen>
+    <dimen name="home_tab_pill_height">70dp</dimen>
+    <dimen name="home_tab_pill_radius">35dp</dimen>
+    <dimen name="btn_min_width">110dp</dimen>
+    <dimen name="btn_sub_height">80dp</dimen>
+    <dimen name="btn_gap">12dp</dimen>
+    <dimen name="trophy_size">90dp</dimen>
+    <dimen name="trophy_gap">20dp</dimen>
+    <dimen name="btn_min_height">100dp</dimen>
+    <dimen name="btn_mid_height">140dp</dimen>
+    <dimen name="btn_large_height">180dp</dimen>
 </resources>

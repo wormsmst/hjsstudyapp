@@ -102,7 +102,7 @@
         <activity
             android:name=".ProgressActivity"
             android:exported="false"
-            android:label="학습진도" />
+            android:label="학습기록" />
 
         <activity
             android:name=".TodayTtsActivity"

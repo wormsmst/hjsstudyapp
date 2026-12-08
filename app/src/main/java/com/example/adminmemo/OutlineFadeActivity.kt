@@ -33,13 +33,13 @@ class OutlineFadeActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         queue = loadQueue()
         if (queue.isEmpty()) {
-            Toast.makeText(this, "목차로 외울 장이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "목차로 외울 장이 없습니다", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         setContentView(R.layout.activity_outline_fade)
         bindFadePages()
-        confirmLeaveOnBack("목차학습을 그만둘까요?") { index < queue.size }
+        confirmLeaveOnBack("목차학습을 그만두시겠습니까?") { index < queue.size }
         findViewById<View>(R.id.btnFadeReveal).setOnClickListener { revealNext() }
         findViewById<View>(R.id.btnFadeCheck).setOnClickListener { showAnswer() }
         findViewById<View>(R.id.btnFadeNext).setOnClickListener { askNextCard() }
@@ -64,7 +64,7 @@ class OutlineFadeActivity : BaseActivity() {
             val otherCard = CardStore.getAllCards(this).firstOrNull { it.id == snapId }
             val title = otherCard?.topicTitle?.ifBlank { otherCard.title }.orEmpty().ifBlank { "이전 장" }
             confirmChoiceEither(
-                "오늘 하던 「$title」이 있어요. 이어서 할까요?",
+                "오늘 하던 「$title」이 있습니다. 이어서 하시겠습니까?",
                 "이어서",
                 "이 장부터",
                 onConfirm = {
@@ -258,13 +258,9 @@ class OutlineFadeActivity : BaseActivity() {
 
     private fun bindFadeButtons() {
         val land = isLandscape()
-        val phoneLand = land && resources.configuration.smallestScreenWidthDp < 600
+        val phonePort = !land && resources.configuration.smallestScreenWidthDp < 600
         val floor = resources.getDimensionPixelSize(R.dimen.btn_min_height)
-        val h = when {
-            phoneLand -> resources.getDimensionPixelSize(R.dimen.fade_phone_land_btn_height)
-            land -> floor * 2
-            else -> floor
-        }
+        val h = if (phonePort) floor else resources.getDimensionPixelSize(R.dimen.btn_pair_height)
         val d = resources.displayMetrics.density
         val padV = (8 * d).toInt()
         var firstVisible = true
@@ -297,7 +293,7 @@ class OutlineFadeActivity : BaseActivity() {
     private fun askNextCard() {
         val last = index >= queue.size - 1
         confirmAdvance(
-            if (last) "목차학습을 끝낼까요?" else "다음 장으로 넘어갈까요?",
+            if (last) "목차학습을 끝내시겠습니까?" else "다음 장으로 넘어가시겠습니까?",
             if (last) "끝내기" else "넘어가기"
         ) { nextCard() }
     }
@@ -356,7 +352,7 @@ class OutlineFadeActivity : BaseActivity() {
 
     private fun showAnswer() {
         val card = queue.getOrNull(index)
-        val raw = card?.back.orEmpty().ifBlank { "본문 내용이 없어요" }
+        val raw = card?.back.orEmpty().ifBlank { "본문 내용이 없습니다" }
         findViewById<TextView>(R.id.tvFadeAnswer).text = styledStudyAnswer(
             this,
             raw,

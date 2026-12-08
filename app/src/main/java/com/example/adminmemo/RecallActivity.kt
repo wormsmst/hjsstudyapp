@@ -85,7 +85,7 @@ class RecallActivity : BaseActivity() {
                 val hint = findViewById<TextView>(R.id.tvRecallHint)
                 hint.visibility = View.VISIBLE
                 hint.text =
-                    "생각 시간이 지났어요. 쓰기를 마친 뒤 항목을 고르면 됩니다. 채점은 고른 항목만 봅니다."
+                    "생각 시간이 지났습니다. 쓰기를 마친 뒤 항목을 고르면 됩니다. 채점은 고른 항목만 봅니다."
                 return
             }
             handler.postDelayed(this, 1000L)
@@ -96,9 +96,11 @@ class RecallActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         val subject = intent.getStringExtra(EXTRA_SUBJECT) ?: ALL_SUBJECTS_KEY
         val period = intent.getIntExtra(EXTRA_RECALL_PERIOD, 0)
-        caseMode = intent.getBooleanExtra(EXTRA_RECALL_CASE, false)
         val unseen = intent.getBooleanExtra(EXTRA_RECALL_UNSEEN, false)
         val forcedIds = intent.getStringArrayListExtra(EXTRA_RECALL_CARD_IDS).orEmpty()
+        // 퀘스트에서 사례 한 문제를 열 때도 사례 인출 화면(3단계)을 쓴다.
+        caseMode = intent.getBooleanExtra(EXTRA_RECALL_CASE, false) ||
+            (forcedIds.isNotEmpty() && forcedIds.all { it.startsWith("case_") })
         fromCards = forcedIds.isNotEmpty()
         bodyWriteForced = intent.getBooleanExtra(EXTRA_RECALL_BODY, false)
         retrainMode = intent.getBooleanExtra(EXTRA_RECALL_RETRAIN, false)
@@ -138,10 +140,11 @@ class RecallActivity : BaseActivity() {
 
     private fun askResumeOrFresh(snap: RecallSessionSnap) {
         AlertDialog.Builder(this)
-            .setTitle("남은 인출이 있어요")
+            .setTitle("남은 인출이 있습니다")
             .setMessage(
                 "${RecallSessionStore.scopeLabel(snap)}\n\n" +
-                    "이어서 풀면 남은 큐를 계속 풉니다. 오늘 새로 시작하면 남은 큐만 버리고, 이미 채점한 장은 그대로 둡니다."
+                    "이어서 풀기\n아직 풀지 않은 문제부터 이어서 학습합니다.\n\n" +
+                    "오늘 새로 시작\n오늘 학습할 문제를 새로 뽑아 처음부터 학습합니다. 이미 학습한 문제의 채점 기록은 그대로 유지됩니다."
             )
             .setPositiveButton("이어서 풀기") { _, _ -> startResumed(snap) }
             .setNegativeButton("오늘 새로 시작") { _, _ -> startFresh(clearSnap = true) }
@@ -173,7 +176,7 @@ class RecallActivity : BaseActivity() {
         val forcedIds = originalForcedIds
         queue = when {
             forcedIds.isNotEmpty() -> {
-                val byId = CardStore.getAllCards(this).associateBy { it.id }
+                val byId = recallCardsById()
                 forcedIds.mapNotNull { byId[it] }
                     .ifEmpty { RecallStore.pickQueue(this, sessionSubject, sessionPeriod) }
             }
@@ -181,7 +184,7 @@ class RecallActivity : BaseActivity() {
                 this,
                 sessionSubject,
                 sessionPeriod,
-                if (RecallStore.isWeekend()) 6 else 4
+                RecallStore.caseSessionSize(this)
             )
             else -> RecallStore.pickQueue(this, sessionSubject, sessionPeriod, unseenOnly = unseenMode)
         }
@@ -192,7 +195,7 @@ class RecallActivity : BaseActivity() {
         if (queue.isEmpty()) {
             Toast.makeText(
                 this,
-                if (unseenMode) "이번 달에 아직 인출하지 않은 주제가 없어요" else "인출할 주제가 없어요",
+                if (unseenMode) "이번 달에 아직 인출하지 않은 주제가 없습니다" else "인출할 주제가 없습니다",
                 Toast.LENGTH_SHORT
             ).show()
             finish()
@@ -240,6 +243,10 @@ class RecallActivity : BaseActivity() {
         findViewById<View>(R.id.btnWarmupStart).setOnClickListener { bindSessionUi() }
     }
 
+    private fun TextView.useText(dimenId: Int) {
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(dimenId))
+    }
+
     private fun warmupLine(
         index: Int,
         card: Card,
@@ -266,7 +273,7 @@ class RecallActivity : BaseActivity() {
         row.setPadding(0, padV, 0, padV)
         val num = TextView(this)
         num.text = "${index + 1}"
-        num.textSize = if (spoken) 16f else 13f
+        num.useText(if (spoken) R.dimen.text_body else R.dimen.text_aux)
         num.setTextColor(sub)
         num.gravity = Gravity.END or Gravity.CENTER_VERTICAL
         num.minWidth = (22 * d).toInt()
@@ -274,7 +281,7 @@ class RecallActivity : BaseActivity() {
         val gap = (10 * d).toInt()
         val subjectTv = TextView(this)
         subjectTv.text = canonicalizeSubject(card.subject)
-        subjectTv.textSize = 12f
+        subjectTv.useText(R.dimen.text_aux)
         subjectTv.setTextColor(ContextCompat.getColor(this, R.color.primary))
         subjectTv.maxLines = 1
         subjectTv.ellipsize = android.text.TextUtils.TruncateAt.END
@@ -285,7 +292,7 @@ class RecallActivity : BaseActivity() {
         })
         val titleTv = TextView(this)
         titleTv.text = title
-        titleTv.textSize = if (spoken) 17f else 15f
+        titleTv.useText(if (spoken) R.dimen.text_tile else R.dimen.text_body)
         titleTv.setTypeface(titleTv.typeface, Typeface.BOLD)
         titleTv.setTextColor(main)
         titleTv.maxLines = if (spoken) 3 else 2
@@ -296,7 +303,7 @@ class RecallActivity : BaseActivity() {
         })
         val badge = TextView(this)
         badge.text = whenLabel
-        badge.textSize = 12f
+        badge.useText(R.dimen.text_aux)
         badge.setTypeface(badge.typeface, Typeface.BOLD)
         badge.setTextColor(if (fresh) accent else sub)
         badge.gravity = Gravity.CENTER
@@ -350,7 +357,7 @@ class RecallActivity : BaseActivity() {
     private fun bindSessionUi() {
         setContentView(R.layout.activity_recall)
         bindRecallSplit()
-        confirmLeaveOnBack("인출을 그만둘까요? 푼 장은 저장되어 다음에 이어서 풀 수 있어요.") {
+        confirmLeaveOnBack("인출을 그만두시겠습니까? 푼 장은 저장되어 다음에 이어서 풀 수 있습니다.") {
             index < queue.size && results.size < queue.size
         }
         wireRecallGeminiBody()
@@ -416,8 +423,9 @@ class RecallActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (findViewById<View?>(R.id.layoutRecallSplit) != null && !revealed) {
-            refreshQueueFromStore()
+        if (findViewById<View?>(R.id.layoutRecallSplit) != null) {
+            if (!revealed) refreshQueueFromStore()
+            bindRecallSplit()
         }
     }
 
@@ -528,10 +536,12 @@ class RecallActivity : BaseActivity() {
         val tv = findViewById<TextView>(R.id.tvRecallTimer)
         if (revealed && (!caseMode || caseStage >= 3)) {
             StudyTimerPulse.stop(tv)
-            tv.setTextColor(ContextCompat.getColor(this, R.color.text_on_tile))
+            tv.useText(R.dimen.text_section)
+            tv.setTextColor(ContextCompat.getColor(this, R.color.accent))
             tv.text = "대조 중"
             return
         }
+        tv.useText(R.dimen.text_body)
         val m = remainSec / 60
         val s = remainSec % 60
         tv.text = if (remainSec <= 0) "시간 종료" else String.format("%d:%02d", m, s)
@@ -605,7 +615,7 @@ class RecallActivity : BaseActivity() {
             col.orientation = LinearLayout.VERTICAL
             val tv = TextView(this)
             tv.text = item.heading
-            tv.textSize = 15f
+            tv.useText(R.dimen.text_body)
             tv.setTypeface(tv.typeface, android.graphics.Typeface.BOLD)
             tv.setTextColor(ContextCompat.getColor(this, R.color.text_main))
             tv.setPadding((12 * d).toInt(), (10 * d).toInt(), (12 * d).toInt(), (2 * d).toInt())
@@ -624,7 +634,7 @@ class RecallActivity : BaseActivity() {
                 val b = RadioButton(this)
                 b.id = View.generateViewId()
                 b.text = label
-                b.textSize = 13f
+                b.useText(R.dimen.text_aux)
                 b.minWidth = 0
                 b.maxLines = 1
                 b.setSingleLine(true)
@@ -673,7 +683,7 @@ class RecallActivity : BaseActivity() {
             if (item.allowGap && hint.isNotBlank() && hint != title) {
                 val hintTv = TextView(this)
                 hintTv.text = "힌트  $hint"
-                hintTv.textSize = 13f
+                hintTv.useText(R.dimen.text_aux)
                 hintTv.setTextColor(ContextCompat.getColor(this, R.color.text_sub))
                 hintTv.setPadding((12 * d).toInt(), 0, (12 * d).toInt(), (4 * d).toInt())
                 col.addView(hintTv)
@@ -689,6 +699,16 @@ class RecallActivity : BaseActivity() {
             cv.cardElevation = 1 * d
             cv.setCardBackgroundColor(ContextCompat.getColor(this, R.color.recall_tile))
             cv.addView(col)
+            // 작은 원 대신 카드 어디를 눌러도 있음 → 없음 → 세부내용빠짐 → 있음 순으로 바뀐다.
+            val cycle = listOf(yes.id, no.id) + if (item.allowGap) listOf(gapBtn.id) else emptyList()
+            val ripple = android.util.TypedValue()
+            theme.resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+            cv.foreground = ContextCompat.getDrawable(this, ripple.resourceId)
+            cv.isClickable = true
+            cv.setOnClickListener {
+                val at = cycle.indexOf(group.checkedRadioButtonId)
+                group.check(cycle[(at + 1) % cycle.size])
+            }
             box.addView(cv)
         }
         bindGradeHint()
@@ -715,18 +735,13 @@ class RecallActivity : BaseActivity() {
     private fun bindBodyOpen(open: Boolean) {
         val justOpened = open && !bodyOpen
         bodyOpen = open
-        val land = isLandscape()
-        val left = findViewById<TextView?>(R.id.tvRecallBodyLeft)
-        val right = findViewById<TextView>(R.id.tvRecallBody)
+        // 가로 화면: 채점 항목은 버튼 없는 쪽(오른쪽 열)에 뜨므로, 채점 중 본문은 버튼 있는 쪽(왼쪽 열)에 띄운다.
+        // 이 항목 보기가 나온 뒤(빈칸 되짚기)에는 반대로 버튼 없는 쪽에 띄운다.
+        val bodyLeft = isLandscape() && !missLoop
         val src = recallBodyText()
         if (bodyOpen) {
-            if (land && left != null) {
-                left.text = src
-                showRecallBodyPane(left = true, animate = justOpened)
-            } else {
-                right.text = src
-                showRecallBodyPane(left = false, animate = justOpened)
-            }
+            findViewById<TextView>(if (bodyLeft) R.id.tvRecallBodyLeft else R.id.tvRecallBody).text = src
+            showRecallBodyPane(left = bodyLeft, animate = justOpened)
         } else {
             hideRecallBodyPanes()
         }
@@ -749,17 +764,20 @@ class RecallActivity : BaseActivity() {
         val other = if (left) rightPane else leftPane
         other?.animate()?.cancel()
         other?.visibility = View.GONE
+        fitLeftColumnForBody(left && pane != null)
         if (pane == null) return
         pane.animate().cancel()
         pane.visibility = View.VISIBLE
         if (animate) {
             pane.alpha = 0.15f
             pane.post {
-                val gap = (12 * resources.displayMetrics.density).toInt()
-                val scroll = findViewById<ScrollView>(
-                    if (left) R.id.svRecallLeft else R.id.svRecallRight
-                )
-                scroll.smoothScrollTo(0, (pane.top - gap).coerceAtLeast(0))
+                if (!isPhonePortrait()) {
+                    val gap = (12 * resources.displayMetrics.density).toInt()
+                    val scroll = findViewById<ScrollView>(
+                        if (left) R.id.svRecallLeft else R.id.svRecallRight
+                    )
+                    scroll.smoothScrollTo(0, (pane.top - gap).coerceAtLeast(0))
+                }
                 pane.animate().alpha(1f).setDuration(280).start()
             }
         } else {
@@ -767,7 +785,30 @@ class RecallActivity : BaseActivity() {
         }
     }
 
+    /**
+     * 가로 화면에서 본문이 왼쪽 열에 뜰 때: 제목+본문은 스크롤 영역이 되고 버튼은 그 아래에 고정한다.
+     * 본문이 없을 때는 제목 높이는 그대로, 버튼이 남는 칸을 차지하는 원래 배치로 되돌린다.
+     */
+    private fun fitLeftColumnForBody(bodyOnLeft: Boolean) {
+        if (!isLandscape()) return
+        val sv = findViewById<ScrollView?>(R.id.svRecallLeft) ?: return
+        val dock = findViewById<View?>(R.id.layoutRecallButtonDock) ?: return
+        val svLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            if (bodyOnLeft) 0 else LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        svLp.weight = if (bodyOnLeft) 1f else 0f
+        sv.layoutParams = svLp
+        val dockLp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            if (bodyOnLeft) LinearLayout.LayoutParams.WRAP_CONTENT else 0
+        )
+        dockLp.weight = if (bodyOnLeft) 0f else 1f
+        dock.layoutParams = dockLp
+    }
+
     private fun hideRecallBodyPanes() {
+        fitLeftColumnForBody(false)
         listOfNotNull(
             findViewById<View?>(R.id.layoutRecallBodyLeftPane),
             findViewById<View?>(R.id.layoutRecallBodyPane)
@@ -871,7 +912,7 @@ class RecallActivity : BaseActivity() {
         val n = keyStates.size
         val yes = keyStates.count { it == MARK_YES }
         return when {
-            yes * 100 / n >= 70 -> RecallStore.GRADE_GOOD
+            yes * 100 / n >= PhaseStore.goodPct(this) -> RecallStore.GRADE_GOOD
             yes * 100 / n >= 35 -> RecallStore.GRADE_HALF
             else -> RecallStore.GRADE_MISS
         }
@@ -907,13 +948,9 @@ class RecallActivity : BaseActivity() {
     private fun bindRecallActionPad(hintVisible: Boolean) {
         val bar = findViewById<LinearLayout>(R.id.layoutRecallActions) ?: return
         val d = resources.displayMetrics.density
-        val tight = isPhonePortrait() && bodyOpen
-        val side = ((if (tight) 12 else 16) * d).toInt()
-        val top = when {
-            tight || hintVisible -> (4 * d).toInt()
-            else -> side
-        }
-        val bottom = ((if (tight) 8 else 16) * d).toInt()
+        val side = (16 * d).toInt()
+        val top = if (hintVisible) (4 * d).toInt() else side
+        val bottom = side
         bar.setPadding(side, top, side, bottom)
     }
 
@@ -926,13 +963,12 @@ class RecallActivity : BaseActivity() {
         val bodyPane = findViewById<View>(R.id.layoutRecallBodyPane)
         val d = resources.displayMetrics.density
         fun dp(n: Int) = (n * d).toInt()
-        val tight = isPhonePortrait() && bodyOpen
-        if (tight) {
-            leftSv.setPadding(dp(16), dp(8), dp(16), dp(2))
-            rightSv.setPadding(dp(16), dp(2), dp(16), dp(4))
+        val phone = isPhonePortrait()
+        if (phone) {
+            leftSv.setPadding(dp(16), dp(12), dp(16), dp(12))
+            rightSv.setPadding(dp(16), 0, dp(16), dp(16))
             val lp = bodyPane.layoutParams as LinearLayout.LayoutParams
-            val rubricOn = findViewById<View>(R.id.layoutRecallRubric).visibility == View.VISIBLE
-            lp.topMargin = if (rubricOn) dp(6) else 0
+            lp.topMargin = 0
             bodyPane.layoutParams = lp
             bodyPane.setPadding(dp(10), dp(8), dp(10), dp(8))
         } else {
@@ -949,23 +985,80 @@ class RecallActivity : BaseActivity() {
 
     private fun bindRecallSplit() {
         val split = findViewById<LinearLayout>(R.id.layoutRecallSplit) ?: return
-        val left = split.getChildAt(0)
-        val right = split.getChildAt(1)
+        val left = findViewById<LinearLayout>(R.id.layoutRecallLeft)
+        val right = findViewById<LinearLayout>(R.id.layoutRecallRight)
+        val titleScroll = findViewById<ScrollView>(R.id.svRecallLeft)
+        val bodyScroll = findViewById<ScrollView>(R.id.svRecallRight)
+        val dock = findViewById<View>(R.id.layoutRecallButtonDock)
+        val dockInner = findViewById<LinearLayout>(R.id.layoutRecallButtonDockInner)
+        titleScroll.isFillViewport = false
+        titleScroll.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
         if (isLandscape()) {
             split.orientation = LinearLayout.HORIZONTAL
             left.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
             right.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f)
+            val buttonsOnRight = AppPrefs.recallButtonsOnRight(this)
+            orderRecallSplit(split, if (buttonsOnRight) right else left, if (buttonsOnRight) left else right)
+            val dockLp = dock.layoutParams as LinearLayout.LayoutParams
+            dockLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+            dockLp.height = 0
+            dockLp.weight = 1f
+            dock.layoutParams = dockLp
+            dock.visibility = View.VISIBLE
+            parkRecallActions(dockInner)
+            bodyScroll.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
         } else {
             split.orientation = LinearLayout.VERTICAL
+            orderRecallSplit(split, left, right)
             left.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
             right.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            val dockLp = dock.layoutParams as LinearLayout.LayoutParams
+            dockLp.width = LinearLayout.LayoutParams.MATCH_PARENT
+            dockLp.height = 0
+            dockLp.weight = 0f
+            dock.layoutParams = dockLp
+            dock.visibility = View.GONE
+            parkRecallActions(right)
+            bodyScroll.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
         }
         if (bodyOpen) bindBodyOpen(true)
-        else if (missLoop) bindMissPeek()
+        else if (missLoop) bindMissPeek(animate = false)
         else applyPortraitBodyGaps()
+    }
+
+    private fun orderRecallSplit(split: LinearLayout, first: View, second: View) {
+        if (split.getChildAt(0) === first && split.getChildAt(1) === second) return
+        split.removeView(first)
+        split.removeView(second)
+        split.addView(first)
+        split.addView(second)
+    }
+
+    /** 제목 카드 높이는 그대로 두고, 버튼은 가로에서 제목 아래 빈칸으로 옮긴다. */
+    private fun parkRecallActions(host: ViewGroup) {
+        val hint = findViewById<View>(R.id.tvRecallGradeHint)
+        val actions = findViewById<View>(R.id.layoutRecallActions)
+        if (hint.parent !== host) {
+            hint.detachFromParent()
+            host.addView(hint)
+        }
+        if (actions.parent !== host) {
+            actions.detachFromParent()
+            host.addView(actions)
+        }
     }
 
     private fun missedCheckItems(): List<RecallCheckItem> {
@@ -1046,8 +1139,10 @@ class RecallActivity : BaseActivity() {
         if (card != null) bindConfuseHint(card, item.heading) else {
             findViewById<TextView>(R.id.tvRecallConfuse).visibility = View.GONE
         }
-        findViewById<TextView>(R.id.tvRecallHint).text =
-            "빠진 항목 다시 쓰기  ${missIndex + 1} / $n  ·  같은 줄 위치를 보고 이 목차만"
+        findViewById<TextView>(R.id.tvRecallHint).apply {
+            text = ""
+            visibility = View.GONE
+        }
         findViewById<TextView>(R.id.tvRecallGradeHint).text = ""
         findViewById<View>(R.id.tvRecallGradeHint).visibility = View.GONE
         bindRecallActionPad(false)
@@ -1091,13 +1186,13 @@ class RecallActivity : BaseActivity() {
         val parent = reveal.parent as? LinearLayout ?: return
         val floor = resources.getDimensionPixelSize(R.dimen.btn_min_height)
         val d = resources.displayMetrics.density
-        val gap = (8 * d).toInt()
+        val gap = resources.getDimensionPixelSize(R.dimen.btn_gap)
         val phonePort = !isLandscape() &&
             resources.configuration.smallestScreenWidthDp < 600
         val h = if (phonePort) {
             resources.getDimensionPixelSize(R.dimen.recall_phone_port_btn_height)
         } else {
-            floor * 2
+            resources.getDimensionPixelSize(R.dimen.btn_pair_height)
         }
         reveal.detachFromParent()
         skip.detachFromParent()
@@ -1108,14 +1203,16 @@ class RecallActivity : BaseActivity() {
         val revealBtn = reveal as MaterialButton
         revealBtn.insetTop = 0
         revealBtn.insetBottom = 0
-        revealBtn.textSize = if (missMode) 20f else 15f
+        revealBtn.useText(if (missMode) R.dimen.text_tile else R.dimen.text_body)
         val tint = ContextCompat.getColor(this, if (missMode) R.color.miss_peek_btn else R.color.primary)
         revealBtn.backgroundTintList = ColorStateList.valueOf(tint)
         revealBtn.setTextColor(ContextCompat.getColor(this, R.color.text_on_header))
         fun dp(n: Int) = (n * d).toInt()
+        val midH = resources.getDimensionPixelSize(R.dimen.btn_mid_height)
+        val largeH = resources.getDimensionPixelSize(R.dimen.btn_large_height)
         val revealH = when {
-            phonePort -> h
-            missMode -> (h * 2 - dp(60)).coerceAtLeast(h)
+            missMode && phonePort -> midH
+            missMode -> largeH
             else -> h
         }
         revealBtn.minHeight = revealH
@@ -1136,21 +1233,14 @@ class RecallActivity : BaseActivity() {
             revealH
         )
         if (missMode) {
-            val navH = if (phonePort) h else (h - dp(20)).coerceAtLeast(floor)
+            val navH = if (phonePort) floor else h
             flattenMissNav(next, navH, phonePort)
             flattenMissNav(skip, navH, phonePort)
-            val lastMiss = missIndex >= missQueue.size - 1
-            if (lastMiss) {
-                skip.layoutParams = LinearLayout.LayoutParams(0, navH, 1f).apply { marginEnd = gap }
-                next.layoutParams = LinearLayout.LayoutParams(0, navH, 1f)
-                row.addView(skip)
-                row.addView(next)
-            } else {
-                next.layoutParams = LinearLayout.LayoutParams(0, navH, 1f).apply { marginEnd = gap }
-                skip.layoutParams = LinearLayout.LayoutParams(0, navH, 1f)
-                row.addView(next)
-                row.addView(skip)
-            }
+            // 건너뛰기(본문 보기)가 왼쪽, 다음 빈칸(확정)이 오른쪽. 마지막 빈칸도 같은 자리.
+            skip.layoutParams = LinearLayout.LayoutParams(0, navH, 1f).apply { marginEnd = gap }
+            next.layoutParams = LinearLayout.LayoutParams(0, navH, 1f)
+            row.addView(skip)
+            row.addView(next)
             row.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -1167,7 +1257,7 @@ class RecallActivity : BaseActivity() {
                 btn.minimumHeight = height
                 btn.isSingleLine = false
                 btn.maxLines = 2
-                btn.textSize = if (phonePort) 13f else 15f
+                btn.useText(if (phonePort) R.dimen.text_aux else R.dimen.text_body)
                 val padV = (8 * d).toInt()
                 btn.setPaddingRelative(btn.paddingStart, padV, btn.paddingEnd, padV)
             }
@@ -1189,7 +1279,7 @@ class RecallActivity : BaseActivity() {
             parent.addView(row)
         }
         parent.addView(fail)
-        val failH = if (phonePort) h else floor + dp(40)
+        val failH = floor
         listOf(R.id.btnFailStructure, R.id.btnFailTip).forEach { id ->
             val btn = findViewById<MaterialButton>(id)
             btn.insetTop = 0
@@ -1211,14 +1301,14 @@ class RecallActivity : BaseActivity() {
         btn.minimumHeight = height
         btn.maxLines = 2
         btn.isSingleLine = false
-        btn.textSize = if (phonePort) 13f else 15f
+        btn.useText(if (phonePort) R.dimen.text_aux else R.dimen.text_body)
         val padV = (6 * resources.displayMetrics.density).toInt()
         btn.setPaddingRelative(btn.paddingStart, padV, btn.paddingEnd, padV)
     }
 
     private fun confirmSkipMissLoop() {
         confirmAdvance(
-            "남은 빈칸을 건너뛰고 다음 문제로 갈까요?",
+            "남은 빈칸을 건너뛰고 다음 문제로 가시겠습니까?",
             "건너뛰기",
             "취소"
         ) { finishMissLoop() }
@@ -1296,26 +1386,20 @@ class RecallActivity : BaseActivity() {
         }
     }
 
-    private fun bindMissPeek() {
+    private fun bindMissPeek(animate: Boolean = true) {
         if (bodyOpen && !missPeekOpen) {
             bindBodyOpen(true)
             return
         }
-        val land = isLandscape()
-        val left = findViewById<TextView?>(R.id.tvRecallBodyLeft)
         val right = findViewById<TextView>(R.id.tvRecallBody)
         val text = missPeekStyled()
         if (missPeekOpen && text.isNotBlank()) {
-            if (land && left != null) {
-                left.text = text
-                showRecallBodyPane(left = true, animate = true)
-            } else {
-                right.text = text
-                showRecallBodyPane(left = false, animate = true)
-            }
+            right.text = text
+            showRecallBodyPane(left = false, animate = animate)
         } else {
             hideRecallBodyPanes()
         }
+        applyPortraitBodyGaps()
     }
 
     private fun missPeekStyled(): CharSequence {
@@ -1544,7 +1628,7 @@ class RecallActivity : BaseActivity() {
     }
 
     private fun persistGrade(p: PendingGrade) {
-        if (p.card.id.startsWith("case_")) return
+        if (!caseMode) PhaseStore.noteRecallPeriod(this, sessionPeriod)
         val before = RecallStore.recallCount(this, p.card.id)
         RecallStore.record(this, p.card, p.grade, p.failKind)
         val after = RecallStore.recallCount(this, p.card.id)
@@ -1654,6 +1738,9 @@ class RecallActivity : BaseActivity() {
                 failKindByCard
             )
         }
+        val caseResults = results.filter { it.first.id.startsWith("case_") }
+        if (caseResults.isNotEmpty()) DailyQuestStore.addCaseWeakQuests(this, caseResults)
+        DailyQuestStore.addPhaseKeepQuests(this)
         if (retrainMode) DailyQuestStore.clearRetrain(this)
         setContentView(R.layout.activity_recall_result)
         val miss = results.count { it.second == RecallStore.GRADE_MISS }
@@ -1671,29 +1758,35 @@ class RecallActivity : BaseActivity() {
             retrainMode ->
                 "다시 인출 ${good + half + miss}장  ·  잘 떠올림 ${good}  ·  반쯤 ${half}  ·  거의 못함 ${miss}\n오늘 훈련 세트가 끝났습니다."
             boostMode ->
-                "보강 ${good + half + miss}장  ·  잘 떠올림 ${good}  ·  반쯤 ${half}  ·  거의 못함 ${miss}\n막힌 장만 보강 퀘스트로 넣었어요. 쓰고 나서 한 세트가 끝입니다."
+                "보강 ${good + half + miss}장  ·  잘 떠올림 ${good}  ·  반쯤 ${half}  ·  거의 못함 ${miss}\n막힌 장만 보강 퀘스트로 넣었습니다. 쓰고 나서 한 세트가 끝입니다."
             else ->
                 "잘 떠올림 ${good}  ·  반쯤 ${half}  ·  거의 못함 ${miss}\n막힌 장은 퀘스트에서 다시 쓴 뒤, 그 장만 다시 인출하세요."
         }
         findViewById<TextView>(R.id.tvRecallResultSummary).text =
             if (pulse.isBlank()) summary else "$summary\n$pulse"
         val tvAchieved = findViewById<TextView>(R.id.tvRecallResultAchieved)
-        if (achieveHits.isEmpty()) {
+        val newTrophies = TrophyStore.evaluate(this)
+        if (achieveHits.isEmpty() && newTrophies.isEmpty()) {
             tvAchieved.visibility = View.GONE
         } else {
             tvAchieved.visibility = View.VISIBLE
-            tvAchieved.text = achieveHits.joinToString("\n") { hit ->
+            val lines = achieveHits.map { hit ->
                 "${hit.title} ${hit.before} → ${hit.after}회 · ${hit.milestone}회 달성"
-            }
+            } + newTrophies.map { "트로피 획득 · ${it.title}" }
+            tvAchieved.text = lines.joinToString("\n")
         }
         val quests = DailyQuestStore.todayQuests(this)
         val boostQuests = quests.filter { DailyQuestStore.isBoostQuest(it) && !it.done }
         findViewById<TextView>(R.id.tvRecallResultQuests).text = when {
             retrainMode -> "채운 장을 다시 풀어 본 결과입니다."
-            boostMode && boostQuests.isEmpty() -> "이번 세트에서 막힌 장이 없어서 보강 퀘스트가 없어요. 더 하려면 보강학습을 한 번 더 열면 됩니다."
+            boostMode && boostQuests.isEmpty() -> "이번 세트에서 막힌 장이 없어서 보강 퀘스트가 없습니다. 더 하려면 보강학습을 한 번 더 열면 됩니다."
             boostMode -> boostQuests.joinToString("\n") { q -> "· ${q.title}" }
-            caseMode -> "사례 인출은 퀘스트를 새로 만들지 않아요. 약했던 사례는 모의고사에서 다시 쓰세요."
-            quests.isEmpty() -> "오늘은 막힌 장이 없어서 추가 퀘스트가 없어요."
+            caseMode && PhaseStore.current(this) >= 3 ->
+                quests.filter { DailyQuestStore.isCaseQuest(it) && !it.done }
+                    .joinToString("\n") { q -> "· ${q.title}" }
+                    .ifBlank { "이번 사례는 모두 잘 떠올렸습니다. 오늘 퀘스트는 인출 유지만 있습니다." }
+            caseMode -> "사례 인출은 퀘스트를 새로 만들지 않습니다. 약했던 사례는 모의고사에서 다시 쓰세요."
+            quests.isEmpty() -> "오늘은 막힌 장이 없어서 추가 퀘스트가 없습니다."
             else -> quests.joinToString("\n") { q -> "· ${q.title}" }
         }
         val btnPr = findViewById<View>(R.id.btnRecallOpenMissed)
@@ -1762,11 +1855,11 @@ class RecallActivity : BaseActivity() {
         row.visibility = if (vis.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    /** 가로모드 결과 버튼 높이를 목차학습(한 단계 열기)과 같게 104dp로 맞춘다. */
+    /** 가로 결과 버튼은 나란히 두는 높이(100dp)로 맞춘다. */
     private fun bindResultActionButtons() {
         val land = isLandscape()
         val floor = resources.getDimensionPixelSize(R.dimen.btn_min_height)
-        val h = if (land) floor * 2 else floor
+        val h = if (land) resources.getDimensionPixelSize(R.dimen.btn_pair_height) else floor
         val padV = (8 * resources.displayMetrics.density).toInt()
         listOf(
             R.id.btnRecallOpenMissed,

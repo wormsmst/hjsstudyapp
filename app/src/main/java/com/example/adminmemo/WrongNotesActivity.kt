@@ -70,7 +70,7 @@ class WrongNotesActivity : BaseActivity() {
         val empty = findViewById<TextView>(R.id.tvWrongEmpty)
         if (list.isEmpty()) {
             empty.visibility = View.VISIBLE
-            empty.text = if (todayOnly) "오늘 틀린 항목이 없어요" else "오답노트에 아직 없어요. 모의고사에서 약했던 문항이 쌓여요."
+            empty.text = if (todayOnly) "오늘 틀린 항목이 없습니다" else "오답노트에 아직 없습니다. 모의고사에서 약했던 문항이 쌓입니다."
         } else {
             empty.visibility = View.GONE
         }
@@ -89,10 +89,11 @@ class WrongNotesActivity : BaseActivity() {
             )
             lp.marginEnd = (6 * d).toInt()
             b.layoutParams = lp
-            b.minHeight = 0
-            b.minimumHeight = 0
+            val chipH = resources.getDimensionPixelSize(R.dimen.btn_min_height)
+            b.minHeight = chipH
+            b.minimumHeight = chipH
             b.text = label
-            b.textSize = 13f
+            b.textSize = 12f
             val selected = filterSubject == key
             b.setTextColor(
                 ContextCompat.getColor(this, if (selected) R.color.primary else R.color.text_main)
@@ -110,7 +111,7 @@ class WrongNotesActivity : BaseActivity() {
             "card" -> {
                 val concept = resolveConceptCard(this, entry.targetId)
                 if (concept == null) {
-                    Toast.makeText(this, "이 카드의 본문을 찾지 못했어요", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "이 카드의 본문을 찾지 못했습니다", Toast.LENGTH_SHORT).show()
                 } else {
                     launchConceptDetail(this, concept)
                 }
@@ -153,14 +154,14 @@ class WrongNotesActivity : BaseActivity() {
     private fun removeEntry(entry: WrongEntry) {
         WrongNoteStore.remove(this, entry.id)
         refresh()
-        Toast.makeText(this, "오답노트에서 뺐어요", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "오답노트에서 뺐습니다", Toast.LENGTH_SHORT).show()
     }
 
     private fun startReviewQuiz() {
         val list = currentList()
         val cardSubjects = list.filter { it.kind == "card" }.map { canonicalizeSubject(it.subject) }.distinct()
         if (cardSubjects.isEmpty()) {
-            Toast.makeText(this, "인출로 복습할 카드 오답이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "인출로 복습할 카드 오답이 없습니다", Toast.LENGTH_SHORT).show()
             return
         }
         val subject = if (cardSubjects.size == 1) cardSubjects.first() else ALL_SUBJECTS_KEY

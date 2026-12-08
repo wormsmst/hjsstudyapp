@@ -37,7 +37,7 @@ class StudyViewsFactory(private val context: Context, intent: Intent) : RemoteVi
         }
         val cards = CardStore.getAllCards(context)
         if (cards.isEmpty()) {
-            lines = listOf("등록된 카드가 없어요")
+            lines = listOf("등록된 카드가 없습니다")
             return
         }
         val p = context.getSharedPreferences("widget_state", Context.MODE_PRIVATE)
@@ -48,7 +48,7 @@ class StudyViewsFactory(private val context: Context, intent: Intent) : RemoteVi
         }
         if (cardIndex !in cards.indices) cardIndex = 0
         val body = getWidgetBodyText(cards[cardIndex])
-        lines = body.split("\n").ifEmpty { listOf("본문 내용이 없어요") }
+        lines = body.split("\n").ifEmpty { listOf("본문 내용이 없습니다") }
     }
 
     override fun onDestroy() {}

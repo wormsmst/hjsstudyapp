@@ -14,13 +14,15 @@ private data class SkillDaySnap(
     val unseen: Int = 0,
     val cards: Int = 0,
     val fillPct: Int? = null,
-    val stablePct: Int? = null
+    val stablePct: Int? = null,
+    val caseStablePct: Int? = null
 )
 
 data class WeekPctDelta(
     val achieve: Int? = null,
     val stable: Int? = null,
-    val newCards: Int? = null
+    val newCards: Int? = null,
+    val caseStable: Int? = null
 )
 
 private data class SkillSessionSnap(
@@ -115,7 +117,8 @@ object SkillPulseStore {
         },
         cards = maxOf(a.cards, b.cards),
         fillPct = listOfNotNull(a.fillPct, b.fillPct).maxOrNull(),
-        stablePct = listOfNotNull(a.stablePct, b.stablePct).maxOrNull()
+        stablePct = listOfNotNull(a.stablePct, b.stablePct).maxOrNull(),
+        caseStablePct = listOfNotNull(a.caseStablePct, b.caseStablePct).maxOrNull()
     )
 
     private fun todayKey(): String = TodayTtsStore.todayKey()
@@ -139,7 +142,8 @@ object SkillPulseStore {
             unseen = unseen,
             cards = mastery.cards,
             fillPct = mastery.fillPct,
-            stablePct = mastery.stablePct
+            stablePct = mastery.stablePct,
+            caseStablePct = PhaseStore.caseSnap(context).let { if (it.total > 0) it.stablePct else null }
         )
     }
 
@@ -151,13 +155,20 @@ object SkillPulseStore {
     fun weekPctDelta(context: Context): WeekPctDelta {
         capture(context)
         val now = StudyProgressStore.mastery(context)
-        val week = read(context).days[dayKeyDaysAgo(7)] ?: return WeekPctDelta()
+        val book = read(context)
+        // 사례 안정도는 기록을 막 시작해서, 7일 전 기록이 없으면 6~9일 전 중 가까운 날과 비교한다.
+        val caseNow = PhaseStore.caseSnap(context).takeIf { it.total > 0 }?.stablePct
+        val caseWeek = listOf(7, 6, 8, 5, 9)
+            .firstNotNullOfOrNull { book.days[dayKeyDaysAgo(it)]?.caseStablePct }
+        val caseDelta = if (caseNow != null && caseWeek != null) caseNow - caseWeek else null
+        val week = book.days[dayKeyDaysAgo(7)] ?: return WeekPctDelta(caseStable = caseDelta)
         val weekFill = week.fillPct
         val weekStable = week.stablePct
             ?: week.cards.takeIf { it > 0 }?.let { week.stable * 100 / it }
         return WeekPctDelta(
             achieve = weekFill?.let { now.fillPct - it },
-            stable = weekStable?.let { now.stablePct - it }
+            stable = weekStable?.let { now.stablePct - it },
+            caseStable = caseDelta
         )
     }
 
@@ -185,14 +196,14 @@ object SkillPulseStore {
         val vsWeek = week.key != dayKeyDaysAgo(1)
         val span = if (vsWeek) "지난주보다" else "어제보다"
         val core = when {
-            stableGain >= 2 -> "안정권 장이 $span ${stableGain}장 늘었어요."
+            stableGain >= 2 -> "안정권 장이 $span ${stableGain}장 늘었습니다."
             weekUnseenDrop != null && weekUnseenDrop >= 2 ->
-                "이번주 신규인출이 ${weekUnseenDrop}장이에요."
+                "이번주 신규인출이 ${weekUnseenDrop}장입니다."
             weekUnseenDrop == null && sevenUnseenDrop >= 2 ->
-                "최근 7일 신규인출이 ${sevenUnseenDrop}장이에요."
-            todayUnseenDrop >= 2 -> "오늘 신규인출이 ${todayUnseenDrop}장이에요."
-            starGain >= 3 -> "암기 칸 합이 $span ${starGain} 늘었어요."
-            stableGain >= 1 -> "안정권 장이 $span ${stableGain}장 늘었어요."
+                "최근 7일 신규인출이 ${sevenUnseenDrop}장입니다."
+            todayUnseenDrop >= 2 -> "오늘 신규인출이 ${todayUnseenDrop}장입니다."
+            starGain >= 3 -> "암기 칸 합이 $span ${starGain} 늘었습니다."
+            stableGain >= 1 -> "안정권 장이 $span ${stableGain}장 늘었습니다."
             else -> ""
         }
         if (core.isBlank()) return ""
@@ -267,13 +278,13 @@ object SkillPulseStore {
         if (prev.size < 2) return ""
         val avgGood = prev.map { it.good }.average()
         val delta = (good - avgGood).roundToInt()
-        if (delta >= 2) return "오늘 잘 떠올린 장이 최근 인출보다 ${delta}장 많아요."
+        if (delta >= 2) return "오늘 잘 떠올린 장이 최근 인출보다 ${delta}장 많습니다."
         val thisPct = good * 100 / n
         val avgPct = prev.map {
             val t = it.good + it.half + it.miss
             if (t <= 0) 0 else it.good * 100 / t
         }.average()
-        if (thisPct >= avgPct + 8) return "오늘 잘 떠올린 비율이 최근 인출보다 높아요."
+        if (thisPct >= avgPct + 8) return "오늘 잘 떠올린 비율이 최근 인출보다 높습니다."
         return ""
     }
 }

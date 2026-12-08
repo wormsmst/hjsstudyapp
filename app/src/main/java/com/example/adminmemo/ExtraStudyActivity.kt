@@ -29,7 +29,7 @@ class ExtraStudyActivity : BaseActivity() {
             val want = StudyLoadStore.extraCardCount(this, min)
             val n = RecallStore.boostQueue(this, want).size
             return when {
-                n <= 0 -> "지금 뽑을 장이 없어요"
+                n <= 0 -> "지금 뽑을 장이 없습니다"
                 sub.isNullOrBlank() -> "인출 ${n}장"
                 else -> "$sub  ·  인출 ${n}장"
             }
@@ -55,7 +55,7 @@ class ExtraStudyActivity : BaseActivity() {
             val n = StudyLoadStore.extraCardCount(this, minutes)
             val cards = RecallStore.boostQueue(this, n)
             if (cards.isEmpty()) {
-                Toast.makeText(this, "지금 뽑을 장이 없어요. 오늘 푼 장과 내일 기한 장은 빼 둡니다.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "지금 뽑을 장이 없습니다. 오늘 푼 장과 내일 기한 장은 빼 둡니다.", Toast.LENGTH_LONG).show()
                 return
             }
             startActivity(

@@ -11,7 +11,7 @@
         android:padding="16dp"
         android:text="오답노트"
         android:textColor="@color/text_main"
-        android:textSize="22sp"
+        android:textSize="@dimen/text_tile"
         android:textStyle="bold"/>
 
     <HorizontalScrollView
@@ -75,7 +75,7 @@
         android:paddingHorizontal="16dp"
         android:paddingBottom="8dp"
         android:textColor="@color/text_sub"
-        android:textSize="14sp"
+        android:textSize="@dimen/text_body"
         android:visibility="gone"/>
 
     <androidx.recyclerview.widget.RecyclerView

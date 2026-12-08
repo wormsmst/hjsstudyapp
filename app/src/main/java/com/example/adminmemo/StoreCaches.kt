@@ -10,6 +10,7 @@ object StoreCaches {
         SkillPulseStore.invalidateCache()
         StudyWeekStore.invalidateCache()
         MockExamRepository.invalidateCache()
+        PhaseStore.invalidateCache()
     }
 
     fun invalidateCards() {

@@ -16,7 +16,7 @@
             android:layout_height="wrap_content"
             android:text="친구"
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
 
         <TextView
@@ -24,9 +24,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Google로 로그인한 뒤에 친구를 추가할 수 있어요."
+            android:text="Google로 로그인한 뒤에 친구를 추가할 수 있습니다."
             android:textColor="@color/text_sub"
-            android:textSize="14sp"
+            android:textSize="@dimen/text_body"
             android:visibility="gone"/>
 
         <LinearLayout
@@ -41,7 +41,7 @@
                 android:layout_marginTop="14dp"
                 android:text="내 코드"
                 android:textColor="@color/text_sub"
-                android:textSize="13sp"/>
+                android:textSize="@dimen/text_aux"/>
 
             <TextView
                 android:id="@+id/tvFriendCode"
@@ -49,15 +49,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:textColor="@color/text_main"
-                android:textSize="28sp"
+                android:textSize="@dimen/text_tile"
                 android:textStyle="bold"/>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="코드를 누르면 복사돼요. 상대가 이 코드를 넣고, 내가 수락해야 숫자가 보여요. 친구는 3명까지입니다."
+                android:text="코드를 누르면 복사됩니다. 상대가 이 코드를 넣고, 내가 수락해야 숫자가 보입니다. 친구는 3명까지입니다."
                 android:textColor="@color/text_sub"
-                android:textSize="13sp"/>
+                android:textSize="@dimen/text_aux"/>
 
             <TextView
                 android:layout_width="match_parent"
@@ -65,7 +65,7 @@
                 android:layout_marginTop="16dp"
                 android:text="내 이름"
                 android:textColor="@color/text_sub"
-                android:textSize="13sp"/>
+                android:textSize="@dimen/text_aux"/>
 
             <EditText
                 android:id="@+id/etFriendName"
@@ -75,7 +75,7 @@
                 android:inputType="text"
                 android:maxLength="8"
                 android:textColor="@color/text_main"
-                android:textSize="16sp"/>
+                android:textSize="@dimen/text_body"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFriendName"
@@ -90,7 +90,7 @@
                 android:layout_marginTop="16dp"
                 android:text="친구 코드"
                 android:textColor="@color/text_sub"
-                android:textSize="13sp"/>
+                android:textSize="@dimen/text_aux"/>
 
             <EditText
                 android:id="@+id/etFriendCode"
@@ -100,7 +100,7 @@
                 android:inputType="textCapCharacters"
                 android:maxLength="6"
                 android:textColor="@color/text_main"
-                android:textSize="18sp"/>
+                android:textSize="@dimen/text_section"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnFriendRequest"
@@ -116,7 +116,7 @@
                 android:layout_marginTop="18dp"
                 android:text="받은 요청"
                 android:textColor="@color/text_main"
-                android:textSize="16sp"
+                android:textSize="@dimen/text_section"
                 android:textStyle="bold"
                 android:visibility="gone"/>
 
@@ -132,7 +132,7 @@
                 android:layout_marginTop="18dp"
                 android:text="내 친구"
                 android:textColor="@color/text_main"
-                android:textSize="16sp"
+                android:textSize="@dimen/text_section"
                 android:textStyle="bold"/>
 
             <TextView
@@ -140,9 +140,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="아직 없어요"
+                android:text="아직 없습니다"
                 android:textColor="@color/text_sub"
-                android:textSize="14sp"/>
+                android:textSize="@dimen/text_body"/>
 
             <LinearLayout
                 android:id="@+id/layoutFriendList"

@@ -63,7 +63,20 @@ class QuestActivity : BaseActivity() {
             )
         }
         findViewById<View>(R.id.btnQuestGoRecall).setOnClickListener {
-            startActivity(Intent(this, RecallPickActivity::class.java))
+            val reco = PhaseStore.recommendedPeriod(this)
+            val examDay = PhaseStore.current(this) == 4 &&
+                StudyLoadStore.examPeriodsFor(this, StudyLoadStore.dowAt()) > 0
+            if (examDay) {
+                startActivity(Intent(this, ExamPickActivity::class.java))
+            } else if (reco == null) {
+                startActivity(Intent(this, RecallPickActivity::class.java))
+            } else {
+                startActivity(
+                    Intent(this, RecallActivity::class.java)
+                        .putExtra(EXTRA_SUBJECT, ALL_SUBJECTS_KEY)
+                        .putExtra(EXTRA_RECALL_PERIOD, reco)
+                )
+            }
         }
         findViewById<View>(R.id.btnQuestUnseen).setOnClickListener {
             startActivity(
@@ -167,13 +180,31 @@ class QuestActivity : BaseActivity() {
         ) {
             empty.visibility = View.VISIBLE
             list.visibility = View.GONE
+            val reco = PhaseStore.recommendedPeriod(this)
+            val phase = PhaseStore.current(this)
+            val examDay = phase == 4 && StudyLoadStore.examPeriodsFor(this, StudyLoadStore.dowAt()) > 0
+            findViewById<TextView>(R.id.tvQuestEmptyMsg).text = if (examDay) {
+                "아직 할 일이 없습니다. 모의고사를 풀면 퀘스트가 생깁니다. 약했던 사례와 인출 유지 장이 등록됩니다."
+            } else if (phase >= 3) {
+                "아직 할 일이 없습니다. 사례 인출을 먼저 하면 약했던 사례와 인출 유지 장이 퀘스트로 등록됩니다."
+            } else if (reco == null) {
+                "아직 할 일이 없습니다. 「인출학습」을 먼저 하면, 막힌 장이 퀘스트로 등록됩니다."
+            } else {
+                "오늘의 퀘스트는 ${reco}교시 인출학습입니다. 먼저 하면, 막힌 장이 퀘스트로 등록됩니다."
+            }
+            findViewById<TextView>(R.id.btnQuestGoRecall).text =
+                when {
+                    examDay -> "모의고사 시작"
+                    reco == null -> "인출 시작"
+                    else -> "${reco}교시 인출 시작"
+                }
             bindRetrainButton()
             return
         }
         empty.visibility = View.GONE
         list.visibility = View.VISIBLE
         if (quests.isEmpty()) {
-            addHint(list, "오늘은 막힌 장이 없어 퀘스트가 없어요.")
+            addHint(list, "오늘은 막힌 장이 없어 퀘스트가 없습니다.")
             bindRetrainButton()
             return
         }
@@ -254,7 +285,7 @@ class QuestActivity : BaseActivity() {
         val label = TodayTtsStore.displayDate(key)
         addHint(box, label, bold = true)
         if (snap == null || !snap.hasRecall()) {
-            addHint(box, "이 날은 인출 기록이 없어요.")
+            addHint(box, "이 날은 인출 기록이 없습니다.")
             return
         }
         val saved = snap.gradedCount()
@@ -262,8 +293,8 @@ class QuestActivity : BaseActivity() {
         if (snap.quests.isEmpty()) {
             addHint(
                 box,
-                if (snap.recallDone) "인출은 했지만 퀘스트가 없었어요."
-                else "세션을 끝까지 마치기 전이라 퀘스트는 없어요."
+                if (snap.recallDone) "인출은 했지만 퀘스트가 없었습니다."
+                else "세션을 끝까지 마치기 전이라 퀘스트는 없습니다."
             )
             return
         }
@@ -297,7 +328,7 @@ class QuestActivity : BaseActivity() {
         val titleLp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         titleLp.marginStart = dp(4)
         title.layoutParams = titleLp
-        title.text = q.title
+        title.text = if (DailyQuestStore.isCaseQuest(q)) "[사례] ${q.subject} · ${q.title}" else q.title
         title.setTextColor(ContextCompat.getColor(this, R.color.text_main))
         title.textSize = 15f
         row.addView(title)
@@ -341,7 +372,7 @@ class QuestActivity : BaseActivity() {
         val tv = TextView(this)
         tv.text = text
         tv.setTextColor(ContextCompat.getColor(this, R.color.text_sub))
-        tv.textSize = 13f
+        tv.textSize = 12f
         if (bold) tv.setTypeface(tv.typeface, Typeface.BOLD)
         val lp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -377,7 +408,7 @@ class QuestActivity : BaseActivity() {
         val tv = TextView(this)
         tv.text = text
         tv.gravity = Gravity.CENTER
-        tv.textSize = 11f
+        tv.textSize = 12f
         tv.includeFontPadding = false
         tv.maxLines = 1
         tv.minHeight = size

@@ -129,7 +129,7 @@ class ContentDetailActivity : BaseActivity() {
         }
         findViewById<Button>(R.id.btnSaveMemo).setOnClickListener {
             saveCurrentMemoSilently()
-            Toast.makeText(this, "메모를 저장했어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "메모를 저장했습니다", Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.btnQuestWrite).setOnClickListener {
             val card = currentCard() ?: return@setOnClickListener
@@ -339,7 +339,7 @@ class ContentDetailActivity : BaseActivity() {
 
     private fun render() {
         val card = currentCard() ?: run {
-            tvTitle.text = "카드를 찾을 수 없어요"
+            tvTitle.text = "카드를 찾을 수 없습니다"
             tvBody.text = ""
             return
         }
@@ -386,7 +386,7 @@ class ContentDetailActivity : BaseActivity() {
             bindBookLayout()
             val formatted = formatStudyOutlineText(
                 displayStudyBody(
-                    card.back.ifBlank { "본문 내용이 없어요" },
+                    card.back.ifBlank { "본문 내용이 없습니다" },
                     keepTypedBreaks = CardStore.isLocallyEdited(this, card.id)
                 )
             )
@@ -500,7 +500,7 @@ class ContentDetailActivity : BaseActivity() {
                 CardStore.updateCard(this, updated)
                 SimilarTopics.invalidate()
                 render()
-                Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "저장했습니다", Toast.LENGTH_SHORT).show()
                 true
             })
     }
@@ -618,11 +618,11 @@ class ContentDetailActivity : BaseActivity() {
     private fun undoTodayReadPass() {
         val card = currentCard() ?: return
         if (!ReadPassStore.countedToday(this, card.id)) {
-            Toast.makeText(this, "오늘 읽음으로 센 기록이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "오늘 읽음으로 센 기록이 없습니다", Toast.LENGTH_SHORT).show()
             return
         }
         AlertDialog.Builder(this)
-            .setMessage("오늘 이 장 회독을 취소할까요?")
+            .setMessage("오늘 이 장 회독을 취소하시겠습니까?")
             .setPositiveButton("취소하기") { _, _ ->
                 ReadPassStore.undoToday(this, card.id)
                 updateProgressLabel()

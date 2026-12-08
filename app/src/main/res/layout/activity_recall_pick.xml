@@ -18,7 +18,7 @@
             android:paddingBottom="8dp"
             android:text="인출학습"
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
 
         <TextView
@@ -27,7 +27,7 @@
             android:layout_marginBottom="10dp"
             android:text="평소에는 한 과목만. 과목을 섞는 건 시험 직전과 모의고사 때."
             android:textColor="@color/text_sub"
-            android:textSize="13sp"/>
+            android:textSize="@dimen/text_aux"/>
 
         <include
             android:id="@+id/tvRecallPickCoach"
@@ -49,11 +49,11 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/recall_pick_one"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="한 과목" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="한 과목" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
                     <TextView
                         android:id="@+id/tvRecallSubjectNext"
                         android:layout_width="match_parent"
@@ -61,7 +61,7 @@
                         android:layout_marginTop="4dp"
                         android:gravity="center"
                         android:textColor="@color/text_on_tile"
-                        android:textSize="12sp"
+                        android:textSize="@dimen/text_aux"
                         android:visibility="gone"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallSubjectBadge" layout="@layout/view_tile_count_badge"/>
@@ -77,12 +77,12 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/tile_today"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="전 과목" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallAllSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:textColor="@color/text_on_tile" android:textSize="12sp" android:visibility="gone"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="전 과목" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
+                    <TextView android:id="@+id/tvRecallAllSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_aux" android:visibility="gone"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallAllBadge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallAllCont" layout="@layout/view_tile_continue"/>
@@ -103,15 +103,16 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/tile_exam"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="1교시" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallP1Sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="민법 + 행정절차론" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="1교시" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
+                    <TextView android:id="@+id/tvRecallP1Sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="민법 + 행정절차론" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_aux"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallP1Badge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallP1Cont" layout="@layout/view_tile_continue"/>
+                <include android:id="@+id/tvRecallP1Reco" layout="@layout/view_tile_recommend"/>
                 </FrameLayout>
             </androidx.cardview.widget.CardView>
 
@@ -123,15 +124,16 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/tile_study"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="2교시" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallP2Sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="사무관리론 + 행정사실무법" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="2교시" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
+                    <TextView android:id="@+id/tvRecallP2Sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="사무관리론 + 행정사실무법" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_aux"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallP2Badge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallP2Cont" layout="@layout/view_tile_continue"/>
+                <include android:id="@+id/tvRecallP2Reco" layout="@layout/view_tile_recommend"/>
                 </FrameLayout>
             </androidx.cardview.widget.CardView>
         </LinearLayout>
@@ -149,15 +151,16 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/tile_quiz"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="사례 인출" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallCaseSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="결론 → 이유 → 목차" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="사례 인출" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
+                    <TextView android:id="@+id/tvRecallCaseSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="결론 → 이유 → 목차" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_aux"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallCaseBadge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallCaseCont" layout="@layout/view_tile_continue"/>
+                <include android:id="@+id/tvRecallCaseReco" layout="@layout/view_tile_recommend"/>
                 </FrameLayout>
             </androidx.cardview.widget.CardView>
 
@@ -169,12 +172,12 @@
                 android:layout_weight="1"
                 android:foreground="?android:attr/selectableItemBackground"
                 app:cardBackgroundColor="@color/tile_manage"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="@dimen/radius_card"
                 app:cardElevation="2dp">
                 <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:padding="8dp">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="이번 달 미인출" android:textColor="@color/text_on_tile" android:textSize="20sp" android:textStyle="bold"/>
-                    <TextView android:id="@+id/tvRecallUnseenSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="이번 달에 아직 인출하지 않은 주제" android:textColor="@color/text_on_tile" android:textSize="12sp"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:minLines="2" android:text="이번 달 미인출" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_tile" android:textStyle="bold"/>
+                    <TextView android:id="@+id/tvRecallUnseenSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:ellipsize="end" android:gravity="center" android:maxLines="2" android:text="이번 달에 아직 인출하지 않은 주제" android:textColor="@color/text_on_tile" android:textSize="@dimen/text_aux"/>
                 </LinearLayout>
                 <include android:id="@+id/tvRecallUnseenBadge" layout="@layout/view_tile_count_badge"/>
                 <include android:id="@+id/tvRecallUnseenCont" layout="@layout/view_tile_continue"/>
@@ -191,7 +194,7 @@
             android:layout_marginEnd="6dp"
             android:layout_marginBottom="6dp"
             app:cardBackgroundColor="@color/today_load_tile"
-            app:cardCornerRadius="20dp"
+            app:cardCornerRadius="@dimen/radius_card"
             app:cardElevation="0dp">
 
             <LinearLayout
@@ -215,9 +218,14 @@
                         android:id="@+id/tvTodayLoadCount"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:maxLines="1"
                         android:text="오늘 12장"
                         android:textColor="@color/text_main"
-                        android:textSize="22sp"
+                        android:textSize="@dimen/text_tile"
+                        app:autoSizeMaxTextSize="@dimen/text_tile"
+                        app:autoSizeMinTextSize="@dimen/text_aux"
+                        app:autoSizeStepGranularity="1sp"
+                        app:autoSizeTextType="uniform"
                         android:textStyle="bold"/>
 
                     <TextView
@@ -227,22 +235,8 @@
                         android:layout_marginTop="2dp"
                         android:text="평소 분량"
                         android:textColor="@color/text_sub"
-                        android:textSize="13sp"/>
+                        android:textSize="@dimen/text_aux"/>
 
-                    <TextView
-                        android:id="@+id/btnTodayLoadReset"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:paddingTop="2dp"
-                        android:paddingBottom="2dp"
-                        android:text="평소대로"
-                        android:textColor="@color/primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:visibility="gone"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -255,21 +249,23 @@
 
                     <TextView
                         android:id="@+id/btnTodayLoadMinus"
-                        android:layout_width="48dp"
-                        android:layout_height="52dp"
+                        android:contentDescription="오늘 인출 장수 줄이기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:background="@drawable/bg_stepper_btn"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="−"
                         android:textColor="@color/text_on_header"
-                        android:textSize="26sp"
+                        android:textSize="@dimen/text_tile"
                         android:textStyle="bold"/>
 
                     <TextView
                         android:id="@+id/btnTodayLoadPlus"
-                        android:layout_width="48dp"
-                        android:layout_height="52dp"
+                        android:contentDescription="오늘 인출 장수 늘리기"
+                        android:layout_width="@dimen/btn_min_width"
+                        android:layout_height="@dimen/btn_short_height"
                         android:layout_marginStart="6dp"
                         android:background="@drawable/bg_stepper_btn"
                         android:clickable="true"
@@ -277,7 +273,7 @@
                         android:gravity="center"
                         android:text="+"
                         android:textColor="@color/text_on_header"
-                        android:textSize="26sp"
+                        android:textSize="@dimen/text_tile"
                         android:textStyle="bold"/>
                 </LinearLayout>
             </LinearLayout>

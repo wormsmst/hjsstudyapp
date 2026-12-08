@@ -301,8 +301,8 @@ object TodayTtsStore {
             if (CardStore.getMemoryLevel(context, card.subject, card.topicTitle) <= 2) weak++
         }
         return when {
-            wrong + weak == 0 -> "아직 오답·약점 기록이 적어서, 과목을 섞어 골고루 뽑았어요"
-            else -> "오답 ${wrong}장 · 약점 ${weak}장 위주로 뽑았어요. 기록이 쌓이면 더 맞춰져요"
+            wrong + weak == 0 -> "아직 오답·약점 기록이 적어서, 과목을 섞어 골고루 뽑았습니다"
+            else -> "오답 ${wrong}장 · 약점 ${weak}장 위주로 뽑았습니다. 기록이 쌓이면 더 맞춰집니다"
         }
     }
 }

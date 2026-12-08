@@ -56,13 +56,13 @@ class SubjectSelectActivity : BaseActivity() {
             when {
                 row.continuing || row.remain > 0 -> {
                     bindStatusBadge(holder.tvBadge, done = false, inProgress = row.continuing, n = row.remain)
-                    holder.tvBadge.setTextColor(0xFFFFFFFF.toInt())
+                    holder.tvBadge.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.badge_text))
                 }
                 row.recommend -> {
                     holder.tvBadge.visibility = View.VISIBLE
                     holder.tvBadge.text = "추천"
                     holder.tvBadge.setBackgroundResource(R.drawable.bg_recommend_badge)
-                    holder.tvBadge.setTextColor(0xFF5A3E08.toInt())
+                    holder.tvBadge.setTextColor(ContextCompat.getColor(holder.itemView.context, R.color.recommend_badge_text))
                 }
                 else -> holder.tvBadge.visibility = View.GONE
             }
@@ -109,8 +109,8 @@ class SubjectSelectActivity : BaseActivity() {
             else -> headerIcon.visibility = View.GONE
         }
         findViewById<TextView>(R.id.tvSubjectHint).text = when (purpose) {
-            PURPOSE_STUDY -> "일하는 동안엔 약점학습으로, 최근 인출에서 막힌 장만 이어서 읽어요. 과목은 섞입니다."
-            PURPOSE_OUTLINE -> "과목을 고르면 그 과목 전체를 목차로 외워요. 약점학습은 최근 인출에서 막힌 장만 모읍니다."
+            PURPOSE_STUDY -> "일하는 동안엔 약점학습으로, 최근 인출에서 막힌 장만 이어서 읽습니다. 과목은 섞입니다."
+            PURPOSE_OUTLINE -> "과목을 고르면 그 과목 전체를 목차로 외웁니다. 약점학습은 최근 인출에서 막힌 장만 모읍니다."
             PURPOSE_SCAN -> "이해하지 말고 대목차와 중목차만 빠르게 넘깁니다. 인출 전에 자리를 잡는 단계입니다."
             PURPOSE_RECALL -> "아직 안 연 장이 있으면 그 비율이 높은 과목, 다 열었으면 약점이 가장 많은 과목을 추천합니다."
             else -> "과목은 「학습내용 관리」에서 본문을 넣으면 늘어납니다."
@@ -214,14 +214,14 @@ class SubjectSelectActivity : BaseActivity() {
         rv.layoutManager = grid
 
         if (subjects.isEmpty() && rv.adapter == null) {
-            Toast.makeText(this, "등록된 과목이 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "등록된 과목이 없습니다", Toast.LENGTH_SHORT).show()
         }
 
         rv.adapter = SubjectAdapter(items) { subject ->
             if (subject == WEAK_STUDY_KEY) {
                 val n = RecallStore.weakStudyCards(this).size
                 if (n == 0) {
-                    Toast.makeText(this, "아직 인출에서 막힌 장이 없어요. 저녁 인출을 하면 여기 쌓입니다.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "아직 인출에서 막힌 장이 없습니다. 저녁 인출을 하면 여기 쌓입니다.", Toast.LENGTH_LONG).show()
                     return@SubjectAdapter
                 }
                 startActivity(

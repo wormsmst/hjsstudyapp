@@ -16,7 +16,7 @@
             android:layout_height="wrap_content"
             android:text="인출이 끝났습니다. 오늘 공부의 본모습은 막힌 장을 퀘스트에서 다시 쓰는 일입니다."
             android:textColor="@color/text_main"
-            android:textSize="22sp"
+            android:textSize="@dimen/text_tile"
             android:textStyle="bold"/>
 
         <TextView
@@ -26,7 +26,7 @@
             android:layout_marginTop="10dp"
             android:lineSpacingExtra="4dp"
             android:textColor="@color/text_main"
-            android:textSize="16sp"/>
+            android:textSize="@dimen/text_body"/>
 
         <TextView
             android:id="@+id/tvRecallResultAchieved"
@@ -35,7 +35,7 @@
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="5dp"
             android:textColor="@color/text_main"
-            android:textSize="15sp"
+            android:textSize="@dimen/text_body"
             android:textStyle="bold"
             android:visibility="gone"/>
 
@@ -52,7 +52,7 @@
             android:layout_marginTop="18dp"
             android:text="오늘의 퀘스트"
             android:textColor="@color/text_main"
-            android:textSize="17sp"
+            android:textSize="@dimen/text_section"
             android:textStyle="bold"/>
 
         <TextView
@@ -62,7 +62,7 @@
             android:layout_marginTop="6dp"
             android:lineSpacingExtra="5dp"
             android:textColor="@color/text_sub"
-            android:textSize="14sp"/>
+            android:textSize="@dimen/text_body"/>
 
         <LinearLayout
             android:id="@+id/layoutRecallResultRow1"

@@ -78,7 +78,7 @@ class QuizSessionActivity : BaseActivity() {
         try {
             setContentView(R.layout.activity_quiz_session)
         } catch (e: Exception) {
-            Toast.makeText(this, "퀴즈 화면을 열 수 없어요. ${e.message ?: ""}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "퀴즈 화면을 열 수 없습니다. ${e.message ?: ""}", Toast.LENGTH_LONG).show()
             finish()
             return
         }
@@ -106,10 +106,10 @@ class QuizSessionActivity : BaseActivity() {
         try {
             renderRound()
         } catch (e: Exception) {
-            Toast.makeText(this, "퀴즈 문제를 만들지 못했어요. ${e.message ?: ""}", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "퀴즈 문제를 만들지 못했습니다. ${e.message ?: ""}", Toast.LENGTH_LONG).show()
             finish()
         }
-        confirmLeaveOnBack("퀴즈를 나갈까요? 지금 점수는 저장되지 않아요.") { !quizFinished }
+        confirmLeaveOnBack("퀴즈를 나가시겠습니까? 지금 점수는 저장되지 않습니다.") { !quizFinished }
     }
 
     // ---------- 크기/스타일 헬퍼 ----------
@@ -134,7 +134,11 @@ class QuizSessionActivity : BaseActivity() {
     }
 
     private val defaultFill by lazy { ContextCompat.getColor(this, R.color.bg_card) }
-    private val defaultStroke = Color.parseColor("#3A808080")
+    private val defaultStroke by lazy { ContextCompat.getColor(this, R.color.overlay_stroke) }
+
+    /** 기본 파랑을 12%만 얹은 옅은 바탕. */
+    private fun primarySoft(): Int =
+        androidx.core.graphics.ColorUtils.setAlphaComponent(ContextCompat.getColor(this, R.color.primary), 0x1F)
     private val defaultText by lazy { ContextCompat.getColor(this, R.color.text_main) }
 
     /** 선택지 버튼 기본 스타일 (두껍고 둥근 아웃라인 버튼) */
@@ -213,7 +217,7 @@ class QuizSessionActivity : BaseActivity() {
         eligibleTypes = contentTypes + mnemonicTypes
 
         if (eligibleTypes.isEmpty()) {
-            val msg = if (reviewOnly) "복습할 오답 카드가 부족해요" else "학습 카드가 부족해서 퀴즈를 만들 수 없어요"
+            val msg = if (reviewOnly) "복습할 오답 카드가 부족합니다" else "학습 카드가 부족해서 퀴즈를 만들 수 없습니다"
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
             finish()
             return false
@@ -293,7 +297,7 @@ class QuizSessionActivity : BaseActivity() {
         tv.setTextColor(ContextCompat.getColor(this, R.color.primary))
         tv.textSize = 12.5f
         tv.setTypeface(tv.typeface, android.graphics.Typeface.BOLD)
-        tv.background = pill(Color.parseColor("#1F2962FF"), Color.TRANSPARENT, strokeWidthDp = 0, radiusDp = 20)
+        tv.background = pill(primarySoft(), Color.TRANSPARENT, strokeWidthDp = 0, radiusDp = 20)
         tv.setPadding(dp(14), dp(6), dp(14), dp(6))
         val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         lp.bottomMargin = dp(14)
@@ -388,9 +392,9 @@ class QuizSessionActivity : BaseActivity() {
         answerCard.layoutParams = alp
         answerCard.radius = dp(18).toFloat()
         answerCard.cardElevation = 0f
-        answerCard.setCardBackgroundColor(Color.parseColor("#1F2962FF"))
+        answerCard.setCardBackgroundColor(primarySoft())
         val tvAnswer = TextView(this)
-        tvAnswer.text = "탭한 글자가 여기 표시돼요"
+        tvAnswer.text = "탭한 글자가 여기 표시됩니다"
         tvAnswer.gravity = Gravity.CENTER
         tvAnswer.setPadding(dp(20), dp(22), dp(20), dp(22))
         tvAnswer.setTextColor(ContextCompat.getColor(this, R.color.primary))
@@ -437,7 +441,7 @@ class QuizSessionActivity : BaseActivity() {
                 used.add(idx)
                 userSeq.add(token)
                 b.isEnabled = false
-                applyPill(b, pill(Color.parseColor("#33808080"), Color.TRANSPARENT, strokeWidthDp = 0, radiusDp = 14))
+                applyPill(b, pill(ContextCompat.getColor(this, R.color.overlay_btn), Color.TRANSPARENT, strokeWidthDp = 0, radiusDp = 14))
                 tvAnswer.text = userSeq.joinToString(" . ")
                 if (userSeq.size == tokens.size) {
                     val correct = userSeq == tokens
@@ -797,7 +801,7 @@ class QuizSessionActivity : BaseActivity() {
             }
             val isCorrect = answer.replace(" ", "") == correctWord.replace(" ", "")
             if (isCorrect) {
-                tvFeedback.text = "✅ 정답이에요!"
+                tvFeedback.text = "✅ 정답입니다!"
                 tvFeedback.setTextColor(colorCorrect)
             } else {
                 tvFeedback.text = "❌ 정답: $correctWord"
@@ -819,7 +823,7 @@ class QuizSessionActivity : BaseActivity() {
             @Suppress("DEPRECATION")
             startActivityForResult(intent, REQ_VOICE)
         } catch (e: Exception) {
-            Toast.makeText(this, "이 기기에서는 음성 입력을 사용할 수 없어요", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "이 기기에서는 음성 입력을 사용할 수 없습니다", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -932,7 +936,7 @@ class QuizSessionActivity : BaseActivity() {
                 btn.isEnabled = false
             }
             tvSelected.text = if (exactMatch) "🎉 순서까지 완벽! (+${possible.toInt()}점)"
-                               else "✅ $overlap/${correctInOrder.size}개 맞음 (순서 보너스는 놓쳤어요)"
+                               else "✅ $overlap/${correctInOrder.size}개 맞음 (순서 보너스는 놓쳤습니다)"
             currentRoundCards.forEach {} // no-op, id 재사용을 위해 유지
             val cardId = currentRoundCards.firstOrNull()?.id
             finishRoundPoints(earned, possible, listOfNotNull(cardId))
@@ -949,7 +953,7 @@ class QuizSessionActivity : BaseActivity() {
         )
 
         container.addView(sectionLabel("🧭 문장→목차 찾기"))
-        container.addView(questionCard("[${item.parentLabel}]\n다음 문장은 어느 목차에 속할까요?\n\n“${item.sentence}”"))
+        container.addView(questionCard("[${item.parentLabel}]\n다음 문장은 어느 목차에 속합니까?\n\n“${item.sentence}”"))
 
         val choices = item.siblingLabels.shuffled()
         val buttons = mutableListOf<Button>()
@@ -985,7 +989,7 @@ class QuizSessionActivity : BaseActivity() {
                 it.back.isNotBlank()
         }
         val source = if (concept != null && concept.back.length >= card.back.length) concept else card
-        val raw = source.back.ifBlank { card.back }.ifBlank { "본문 내용이 없어요" }
+        val raw = source.back.ifBlank { card.back }.ifBlank { "본문 내용이 없습니다" }
         val keep = CardStore.isLocallyEdited(this, source.id)
         return styledStudyAnswer(this, raw, keep)
     }
@@ -1032,7 +1036,7 @@ class QuizSessionActivity : BaseActivity() {
         quizFinished = true
         AlertDialog.Builder(this)
             .setTitle("퀴즈 결과")
-            .setMessage("총 ${fmtScore(totalPoints)} / ${fmtScore(totalPossible)}점을 받았어요!\n(문제 유형에 따라 만점이 달라요 — 목차퀴즈나 키워드 맞추기는 한 문제에 여러 점수가 걸려있어요)")
+            .setMessage("총 ${fmtScore(totalPoints)} / ${fmtScore(totalPossible)}점을 받았습니다!\n(문제 유형에 따라 만점이 다릅니다 — 목차퀴즈나 키워드 맞추기는 한 문제에 여러 점수가 걸려 있습니다)")
             .setPositiveButton("다시 풀기") { _, _ ->
                 quizFinished = false
                 if (buildSession()) renderRound()

@@ -371,7 +371,7 @@ open class BaseActivity : AppCompatActivity() {
             GeminiClient.ask(apiKey, question, clipStudyContext(geminiContext.ifBlank { geminiStudyContext() }, focus)) { answer, error ->
                 runOnUiThread {
                     progress.visibility = View.GONE
-                    tvAnswer.text = answer ?: error ?: "알 수 없는 오류가 발생했어요"
+                    tvAnswer.text = answer ?: error ?: "알 수 없는 오류가 발생했습니다"
                 }
             }
         }

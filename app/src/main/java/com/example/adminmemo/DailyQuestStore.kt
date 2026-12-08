@@ -38,7 +38,9 @@ private data class QuestBook(
     var recallDone: Boolean = false,
     var days: MutableMap<String, QuestDaySnap> = mutableMapOf(),
     var backlog: MutableList<DailyQuest> = mutableListOf(),
-    var retrainIds: MutableList<String> = mutableListOf()
+    var retrainIds: MutableList<String> = mutableListOf(),
+    /** 오늘 일부러 덜어 낸 퀘스트("날짜|종류|장 id"). 다른 기기와 합칠 때 되살아나지 않게 한다. */
+    var dropped: MutableList<String> = mutableListOf()
 )
 
 object DailyQuestStore {
@@ -46,6 +48,10 @@ object DailyQuestStore {
     const val TYPE_LISTEN = "listen"
     const val TYPE_BODY = "body"
     const val HINT_BODY = "제목만 보고 목차·문장 전부"
+    const val HINT_KEEP = "인출 유지"
+    const val HINT_CASE = "사례 · 다시 써 보기"
+
+    fun isKeepQuest(q: DailyQuest): Boolean = q.hint.contains(HINT_KEEP)
     private const val FILE = "recall_quests.json"
     private const val BACKLOG_CAP = 20
     private val gson = Gson()
@@ -131,6 +137,7 @@ object DailyQuestStore {
         book.days = book.days ?: mutableMapOf()
         book.backlog = book.backlog ?: mutableListOf()
         book.retrainIds = book.retrainIds ?: mutableListOf()
+        book.dropped = book.dropped ?: mutableListOf()
         if (book.date.isNotBlank()) book.date = TodayTtsStore.canonKey(book.date)
         book.quests = canonQuestList(book.quests)
         book.backlog = canonQuestList(book.backlog)
@@ -203,7 +210,8 @@ object DailyQuestStore {
         }
         val undone = book.quests.filter { !it.done && it.type != TYPE_LISTEN }
         val stay = undone.filter { TodayTtsStore.canonKey(it.date.ifBlank { book.date }) == today }
-        val aged = undone.filter { q -> stay.none { it.id == q.id } }
+        // 인출 유지 퀘스트는 하루치라서 못 끝내도 밀린 퀘스트로 넘기지 않는다.
+        val aged = undone.filter { q -> stay.none { it.id == q.id } && !isKeepQuest(q) }
         val next = QuestBook(
             date = today,
             recallDone = stay.isNotEmpty() || book.days[today]?.recallDone == true,
@@ -424,6 +432,7 @@ object DailyQuestStore {
                 liveToday = true
             )
             dropStaleDoneQuests(book, today)
+            applyDropped(book, today)
             writeFile(context, book, notify = false)
             return
         }
@@ -612,7 +621,88 @@ object DailyQuestStore {
         else -> "제목만 보고 목차·문장"
     }
 
+    /**
+     * 3페이즈: 사례만 풀다 인출한 장을 잊지 않도록, 인출 복습 퀘스트를 하루 정해진 수만큼 끼워 넣는다.
+     * 개수는 학습분량 관리의 "퀘스트 인출 30분당 문제 수"와 퀘스트 인출 시간으로 정해지고(오늘 인출 장수),
+     * 하루에 한 번 채우면 더 만들지 않는다.
+     */
+    fun addPhaseKeepQuests(context: Context) {
+        if (PhaseStore.current(context) < 3) return
+        if (RecallSessionStore.openToday(context)) return
+        val book = read(context)
+        // 4페이즈는 오늘 올라온 사례 복습 퀘스트가 차지하는 시간만큼 인출 유지를 줄인다.
+        val caseShare = if (PhaseStore.current(context) == 4) {
+            book.quests.count { isCaseQuest(it) } * StudyLoadStore.caseEquivCards(context) +
+                book.quests.count { isExamWeakQuest(it) }
+        } else 0
+        // 오늘 이미 만든 인출 유지 퀘스트(푼 것 포함)는 퀘스트 목록에서 센다. 기기가 달라도 같은 값이 나온다.
+        val keepToday = book.quests.count { isKeepQuest(it) }
+        val need = StudyLoadStore.todayCards(context) - caseShare - keepToday
+        if (need <= 0) return
+        val have = (book.quests + book.backlog).map { it.cardId }.toMutableSet()
+        have.addAll(book.gradedIds)
+        have.addAll(book.dropped.map { it.substringAfterLast('|') })
+        val picks = PhaseStore.pickKeepCards(context, have, need)
+        if (picks.isEmpty()) return
+        val today = TodayTtsStore.todayKey()
+        picks.forEach { card ->
+            book.quests.add(writeQuest(today, card, target = 1, hint = "$HINT_KEEP · 잊기 전에 한 번 더"))
+        }
+        write(context, book)
+    }
+
+    fun isCaseQuest(q: DailyQuest): Boolean = q.cardId.startsWith("case_")
+
+    /**
+     * 3·4페이즈: 사례 인출에서 못 풂·반만 푼 사례를 퀘스트로 올린다. 이미 열려 있는 사례 퀘스트는 중복해서 만들지 않는다.
+     * 사례는 개념 장이 아니라 사례 문항(case_…)이라 퀘스트에서 열면 사례 인출 화면으로 간다.
+     */
+    fun addCaseWeakQuests(context: Context, results: List<Pair<Card, Int>>) {
+        if (PhaseStore.current(context) < 3) return
+        val weak = results
+            .filter { it.first.id.startsWith("case_") }
+            .groupBy { it.first.id }
+            .map { (_, rows) -> rows.last() }
+            .filter { it.second != RecallStore.GRADE_GOOD }
+            .map { it.first }
+        if (weak.isEmpty()) return
+        addCaseQuests(context, weak)
+    }
+
+    /** 모의고사에서 약하다고 체크한 사례를 퀘스트로 올린다. 올린 개수를 돌려준다. */
+    fun addCaseQuestForItems(context: Context, items: List<MockExamItem>): Int {
+        if (PhaseStore.current(context) < 3) return 0
+        return addCaseQuests(context, items.map { MockExamRepository.toRecallCard(it) })
+    }
+
+    private fun addCaseQuests(context: Context, cards: List<Card>): Int {
+        val book = read(context)
+        val have = (book.quests + book.backlog).filter { !it.done }.map { it.cardId }.toMutableSet()
+        // 4페이즈는 하루 사례 복습 퀘스트에 상한(남는 시간 × 사례 비율)이 있다.
+        val phase4 = PhaseStore.current(context) == 4
+        var room = if (phase4) {
+            (StudyLoadStore.todayExamCaseCap(context) - book.quests.count { isCaseQuest(it) }).coerceAtLeast(0)
+        } else Int.MAX_VALUE
+        var added = 0
+        cards.distinctBy { it.id }.forEach { card ->
+            if (card.id in have || room <= 0) return@forEach
+            book.quests.removeAll { it.cardId == card.id && it.done }
+            book.quests.add(writeQuest(book.date, card, target = 1, hint = HINT_CASE))
+            have.add(card.id)
+            added++
+            room--
+        }
+        if (added > 0 && phase4) {
+            // 사례가 들어온 만큼, 아직 안 푼 인출 유지 퀘스트를 뒤에서부터 덜어 총 시간을 맞춘다.
+            trimKeepQuests(context, book, added * StudyLoadStore.caseEquivCards(context))
+        }
+        if (added > 0) write(context, book)
+        return added
+    }
+
     fun addDueCurveQuests(context: Context) = ProgressGate.run {
+        // 3·4페이즈의 복습 기한은 인출 유지 퀘스트(곡선 순서)가 맡는다.
+        if (PhaseStore.current(context) >= 3) return
         if (RecallSessionStore.openToday(context)) return
         val book = read(context)
         if (!book.recallDone) return
@@ -746,12 +836,42 @@ object DailyQuestStore {
         write(context, book)
     }
 
+    private fun isExamWeakQuest(q: DailyQuest): Boolean = q.hint.startsWith("모의고사")
+
+    /** 아직 안 푼 인출 유지 퀘스트를 뒤에서부터 [slots]장만큼 덜어 하루 총량을 맞춘다. */
+    private fun trimKeepQuests(context: Context, book: QuestBook, slots: Int) {
+        var drop = slots
+        val removed = mutableListOf<DailyQuest>()
+        for (q in book.quests.filter { isKeepQuest(it) && !it.done }.reversed()) {
+            if (drop <= 0) break
+            removed.add(q)
+            drop--
+        }
+        if (removed.isEmpty()) return
+        val ids = removed.map { it.id }.toSet()
+        book.quests = book.quests.filter { it.id !in ids }.toMutableList()
+        // 다른 기기와 합칠 때 되살아나지 않도록 덜어 낸 퀘스트를 기록해 둔다.
+        val today = TodayTtsStore.todayKey()
+        book.dropped = book.dropped.filter { it.startsWith("$today|") }.toMutableList()
+        removed.forEach { book.dropped.add("$today|${it.type}|${it.cardId}") }
+    }
+
+    /** 오늘 덜어 낸 퀘스트가 합치기로 되살아났다면 다시 뺀다. 이미 푼 것은 그대로 둔다. */
+    private fun applyDropped(book: QuestBook, today: String) {
+        val tomb = book.dropped.filter { it.startsWith("$today|") }.map { it.removePrefix("$today|") }.toSet()
+        book.dropped = book.dropped.filter { it.startsWith("$today|") }.toMutableList()
+        if (tomb.isEmpty()) return
+        book.quests = book.quests.filter { it.done || (it.type + "|" + it.cardId) !in tomb }.toMutableList()
+    }
+
     fun addExamWeak(context: Context, cards: List<Card>) {
         if (cards.isEmpty()) return
         val book = read(context)
         val have = (book.quests + book.backlog).map { it.cardId }.toMutableSet()
+        var added = 0
         pickByChance(context, cards, 4).forEach { card ->
             if (card.id in have) return@forEach
+            added++
             book.quests.add(
                 if (isSeriousCard(context, card, missCount = 0, selfMiss = 0))
                     bodyQuest(book.date, card, hint = "모의고사 · $HINT_BODY")
@@ -760,6 +880,8 @@ object DailyQuestStore {
             have.add(card.id)
             RecallStore.bumpDueNow(context, card.id)
         }
+        // 4페이즈는 모의고사로 틀린 개념도 하루 총량에 포함 → 그만큼 인출 유지를 뺀다.
+        if (added > 0 && PhaseStore.current(context) == 4) trimKeepQuests(context, book, added)
         write(context, book)
     }
 
@@ -864,15 +986,23 @@ object DailyQuestStore {
         val budget = todayQuestBudget(context)
         val keepExam = book.quests.filter { !it.done && it.hint.contains("모의고사") }
         val keepBoost = book.quests.filter { !it.done && isBoostQuest(it) }
+        val keepKeep = book.quests.filter { !it.done && isKeepQuest(it) && it.cardId !in sessionIds }
         val keepOpen = book.quests.filter { q ->
             !q.done &&
                 q.cardId.isNotBlank() &&
                 q.cardId !in sessionIds &&
                 !q.hint.contains("모의고사") &&
-                !isBoostQuest(q)
+                !isBoostQuest(q) &&
+                !isKeepQuest(q)
         }
         val have = quests.map { it.cardId }.toMutableSet()
         keepExam.forEach { q ->
+            if (q.cardId !in have) {
+                quests.add(q)
+                have.add(q.cardId)
+            }
+        }
+        keepKeep.forEach { q ->
             if (q.cardId !in have) {
                 quests.add(q)
                 have.add(q.cardId)
@@ -907,13 +1037,22 @@ object DailyQuestStore {
             TodayTtsStore.setNextMorningFromIds(
                 context,
                 listenCards.map { it.id },
-                "인출에서 막힌 주제를 다음 출근길에 듣도록 묶어 두었어요"
+                "인출에서 막힌 주제를 다음 출근길에 듣도록 묶어 두었습니다"
             )
         }
     }
 
     /** 인출의 약 1/3과 오늘 신규 인출 중 큰 값. 신규가 없으면 1/3만. */
     fun todayQuestBudget(context: Context): Int {
+        // 3·4페이즈는 신규·1/3 규칙을 쓰지 않는다. 인출 유지 분량 + 사례 복습 몫이 예산이다.
+        if (PhaseStore.current(context) >= 3) {
+            val caseRoom = maxOf(
+                StudyLoadStore.todayCaseCount(context),
+                StudyLoadStore.todayExamCaseCap(context),
+                2
+            )
+            return (StudyLoadStore.todayCards(context) + caseRoom).coerceAtLeast(2)
+        }
         val n = StudyLoadStore.todayCards(context)
         val third = if (n <= 0) 2 else (n / 3).coerceAtLeast(1)
         return maxOf(third, newQuestFloor(context))
@@ -999,8 +1138,13 @@ object DailyQuestStore {
         }
         val graded = linkedSetOf<String>()
         val quests = linkedMapOf<String, DailyQuest>()
+        val tomb = (a.dropped + b.dropped)
+            .filter { it.startsWith("$today|") }
+            .map { it.removePrefix("$today|") }
+            .toSet()
         fun takeQuest(q: DailyQuest) {
             if (staleDoneQuest(q, today)) return
+            if (!q.done && (q.type + "|" + q.cardId) in tomb) return
             val key = q.type + "|" + q.cardId
             val old = quests[key]
             quests[key] = if (old == null) q.copy() else pickQuest(old, q, preferFresh = true)
@@ -1043,7 +1187,8 @@ object DailyQuestStore {
                 recallDone = recallDone,
                 days = days,
                 backlog = backlog.toMutableList(),
-                retrainIds = (a.retrainIds + b.retrainIds).distinct().toMutableList()
+                retrainIds = (a.retrainIds + b.retrainIds).distinct().toMutableList(),
+                dropped = tomb.map { "$today|$it" }.toMutableList()
             )
         )
     }

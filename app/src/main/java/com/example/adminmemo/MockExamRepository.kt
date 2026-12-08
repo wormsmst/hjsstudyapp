@@ -86,7 +86,47 @@ object MockExamRepository {
             }
         }
         val pool = (if (scoped.isEmpty()) all else scoped).shuffled()
-        return pool.take(size.coerceAtLeast(1)).map { toRecallCard(it) }
+        // 사례 안정(연속 좋음 3번)을 빨리 채우도록 급한 사례부터 낸다.
+        // 안 푼 사례 → 직전에 틀린 사례 → 연속 좋음 1·2번 → 이미 안정인 사례.
+        // 같은 순위 안에서는 마지막으로 푼 지 오래된 사례부터 낸다(안 푼 사례끼리는 섞인 순서).
+        // 무작위로 뽑으면 같은 사례가 겹쳐서 한 바퀴가 훨씬 오래 걸리기 때문이다. 오늘 푼 사례는 가장 뒤가 된다.
+        val counts = RecallStore.allRecallCounts(context)
+        val streaks = RecallStore.goodStreaks(context)
+        val lastAt = RecallStore.lastGradeAtMap(context)
+        fun rank(card: Card): Int {
+            val n = counts[card.id] ?: 0
+            val streak = streaks[card.id] ?: 0
+            return when {
+                n <= 0 -> 0
+                streak <= 0 -> 1
+                streak < RecallStore.CASE_STABLE_STREAK -> 2
+                else -> 3
+            }
+        }
+        val cards = pool.map { toRecallCard(it) }
+            .sortedWith(compareBy<Card>({ rank(it) }, { lastAt[it.id] ?: 0L }))
+        val n = size.coerceAtLeast(1)
+        // 문항이 적은 과목도 최소 한 문제는 나오게 한다. 과목마다 가장 급한 사례 하나씩을 먼저 확보하고
+        // (자리가 모자라면 순위가 급한 과목부터), 남는 자리는 전체 순위대로 채운다.
+        // 단, 사례가 전부 안정인 과목은 마지막으로 푼 지 7일이 지났을 때만 보장한다.
+        val now = System.currentTimeMillis()
+        val keepGapMs = 7L * 24 * 60 * 60 * 1000
+        val firstOfSubject = cards
+            .groupBy { canonicalizeSubject(it.subject) }
+            .values
+            .filter { list ->
+                list.any { rank(it) < 3 } ||
+                    now - (list.maxOf { lastAt[it.id] ?: 0L }) >= keepGapMs
+            }
+            .map { it.first() }
+            .sortedBy { rank(it) }
+            .take(n)
+        val chosen = firstOfSubject.map { it.id }.toMutableSet()
+        for (card in cards) {
+            if (chosen.size >= n) break
+            chosen.add(card.id)
+        }
+        return cards.filter { it.id in chosen }
     }
 
     /**

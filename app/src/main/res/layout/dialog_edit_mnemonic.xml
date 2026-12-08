@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:text="주제 제목"
         android:textColor="@color/text_sub"
-        android:textSize="12sp"/>
+        android:textSize="@dimen/text_aux"/>
 
     <EditText
         android:id="@+id/etTopicTitle"
@@ -24,7 +24,7 @@
         android:layout_marginTop="12dp"
         android:text="두문자"
         android:textColor="@color/text_sub"
-        android:textSize="12sp"/>
+        android:textSize="@dimen/text_aux"/>
 
     <EditText
         android:id="@+id/etMnemonic"
@@ -38,7 +38,7 @@
         android:layout_marginTop="12dp"
         android:text="정답 / 풀이 내용"
         android:textColor="@color/text_sub"
-        android:textSize="12sp"/>
+        android:textSize="@dimen/text_aux"/>
 
     <EditText
         android:id="@+id/etContext"

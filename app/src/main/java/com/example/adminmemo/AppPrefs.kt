@@ -20,10 +20,9 @@ object AppPrefs {
     private const val KEY_HOME_TAB = "home_tab"
     private const val KEY_GEMINI_FAB_X = "gemini_fab_x"
     private const val KEY_GEMINI_FAB_Y = "gemini_fab_y"
-    private const val KEY_SHOW_ACHIEVE = "show_achieve_pct"
-    private const val KEY_SHOW_STABLE = "show_stable_pct"
     private const val KEY_KEEP_SCREEN_MIN = "keep_screen_minutes"
     private const val KEY_MISS_PEEK_SEC = "miss_peek_cooldown_sec"
+    private const val KEY_RECALL_BUTTONS_RIGHT = "recall_buttons_on_right"
     private const val KEY_HOME_TILE_ORDER = "home_tile_order_"
     const val KEEP_SCREEN_MIN_DEFAULT = 15
     const val KEEP_SCREEN_MIN_MAX = 60
@@ -110,17 +109,24 @@ object AppPrefs {
     }
 
     fun setExam1DateMillis(context: Context, millis: Long) {
-        prefs(context).edit()
-            .putLong(KEY_EXAM1_DATE, millis)
-            .putLong(KEY_EXAM_DATE, millis)
-            .apply()
+        setExamDateFromSync(context, 1, millis)
+        ExamDateStore.publish(context)
     }
 
     fun getExam2DateMillis(context: Context): Long =
         prefs(context).getLong(KEY_EXAM2_DATE, 0L)
 
     fun setExam2DateMillis(context: Context, millis: Long) {
-        prefs(context).edit().putLong(KEY_EXAM2_DATE, millis).apply()
+        setExamDateFromSync(context, 2, millis)
+        ExamDateStore.publish(context)
+    }
+
+    /** 동기화로 받은 시험일을 넣는다. 다시 올리지 않는다. */
+    fun setExamDateFromSync(context: Context, round: Int, millis: Long) {
+        val e = prefs(context).edit()
+        if (round == 1) e.putLong(KEY_EXAM1_DATE, millis).putLong(KEY_EXAM_DATE, millis)
+        else e.putLong(KEY_EXAM2_DATE, millis)
+        e.apply()
     }
 
     fun getExamTitle(context: Context): String =
@@ -245,19 +251,11 @@ object AppPrefs {
         prefs(context).edit().putFloat(KEY_GEMINI_FAB_X, x).putFloat(KEY_GEMINI_FAB_Y, y).apply()
     }
 
-    fun showAchievePct(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_SHOW_ACHIEVE, true)
+    /** 홈에 달성도를 보일지. 페이즈가 정한다(2페이즈만 숨김). */
+    fun showAchievePct(context: Context): Boolean = PhaseStore.showAchieve(context)
 
-    fun setShowAchievePct(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_SHOW_ACHIEVE, on).apply()
-    }
-
-    fun showStablePct(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_SHOW_STABLE, true)
-
-    fun setShowStablePct(context: Context, on: Boolean) {
-        prefs(context).edit().putBoolean(KEY_SHOW_STABLE, on).apply()
-    }
+    /** 홈에 안정도를 보일지. 페이즈가 정한다(1페이즈만 숨김). */
+    fun showStablePct(context: Context): Boolean = PhaseStore.showStable(context)
 
     /** 만진 뒤 화면을 켜 둘 분. 0이면 휴대폰 절전을 따른다. 기본 15분. */
     fun getKeepScreenMinutes(context: Context): Int =
@@ -282,6 +280,14 @@ object AppPrefs {
         prefs(context).edit()
             .putInt(KEY_MISS_PEEK_SEC, seconds.coerceIn(MISS_PEEK_SEC_MIN, MISS_PEEK_SEC_MAX))
             .apply()
+    }
+
+    /** 가로 인출에서 제목·버튼을 오른쪽에 둔다. 기본은 왼쪽. 세로는 쓰지 않는다. */
+    fun recallButtonsOnRight(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_RECALL_BUTTONS_RIGHT, false)
+
+    fun setRecallButtonsOnRight(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_RECALL_BUTTONS_RIGHT, on).apply()
     }
 
     fun coachSeen(context: Context, key: String): Boolean =

@@ -65,10 +65,10 @@ object GeminiClient {
                 callback(
                     null,
                     when {
-                        sawBusy -> "Gemini 서버가 잠시 혼잡해요. 몇 초 뒤에 다시 질문해주세요."
+                        sawBusy -> "Gemini 서버가 잠시 혼잡합니다. 몇 초 뒤에 다시 질문해주세요."
                         lastError?.contains("코드 403") == true ->
-                            "Gemini가 이 키·모델 조합을 막았어요. 설정에서 Google AI Studio의 Gemini API 키를 다시 넣어 보세요.\n${lastError.orEmpty()}"
-                        else -> lastError ?: "사용 가능한 Gemini 모델을 찾지 못했어요"
+                            "Gemini가 이 키·모델 조합을 막았습니다. 설정에서 Google AI Studio의 Gemini API 키를 다시 넣어 보세요.\n${lastError.orEmpty()}"
+                        else -> lastError ?: "사용 가능한 Gemini 모델을 찾지 못했습니다"
                     }
                 )
             } catch (e: Exception) {
@@ -143,7 +143,7 @@ object GeminiClient {
 
             val text = extractAnswer(responseText)
             return if (text.isNullOrBlank()) {
-                Attempt(null, "답변을 받지 못했어요.", false, false)
+                Attempt(null, "답변을 받지 못했습니다.", false, false)
             } else {
                 Attempt(text, null, false, false)
             }

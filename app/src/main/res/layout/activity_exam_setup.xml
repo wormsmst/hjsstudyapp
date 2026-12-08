@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:text="⏱️ 실전 모의고사"
         android:textColor="@color/text_main"
-        android:textSize="22sp"
+        android:textSize="@dimen/text_tile"
         android:textStyle="bold"
         android:layout_marginBottom="4dp"/>
 
@@ -20,7 +20,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:textColor="@color/text_sub"
-        android:textSize="13sp"
+        android:textSize="@dimen/text_aux"
         android:layout_marginBottom="24dp"
         android:text="과목"/>
 
@@ -29,7 +29,7 @@
         android:layout_height="wrap_content"
         android:text="문제 수"
         android:textColor="@color/text_sub"
-        android:textSize="12sp"
+        android:textSize="@dimen/text_aux"
         android:layout_marginBottom="4dp"/>
 
     <TextView
@@ -39,7 +39,7 @@
         android:text="4문제"
         android:textColor="@color/primary"
         android:textStyle="bold"
-        android:textSize="20sp"
+        android:textSize="@dimen/text_tile"
         android:layout_marginBottom="4dp"/>
 
     <SeekBar
@@ -55,7 +55,7 @@
         android:layout_height="wrap_content"
         android:text="제한시간"
         android:textColor="@color/text_sub"
-        android:textSize="12sp"
+        android:textSize="@dimen/text_aux"
         android:layout_marginBottom="4dp"/>
 
     <TextView
@@ -65,7 +65,7 @@
         android:text="50분"
         android:textColor="@color/primary"
         android:textStyle="bold"
-        android:textSize="20sp"
+        android:textSize="@dimen/text_tile"
         android:layout_marginBottom="4dp"/>
 
     <SeekBar
@@ -81,7 +81,7 @@
         android:layout_height="wrap_content"
         android:text="문제만 보고 종이에 쓰세요. 시작하면 타이머가 돌아갑니다."
         android:textColor="@color/text_sub"
-        android:textSize="11sp"
+        android:textSize="@dimen/text_aux"
         android:layout_marginBottom="28dp"/>
 
     <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
@@ -92,7 +92,7 @@
         android:layout_height="wrap_content"
         android:minHeight="@dimen/btn_min_height"
         android:text="🚀 시작하기"
-        android:textSize="16sp"
+        android:textSize="@dimen/text_body"
         android:textStyle="bold"/>
 
 </LinearLayout>

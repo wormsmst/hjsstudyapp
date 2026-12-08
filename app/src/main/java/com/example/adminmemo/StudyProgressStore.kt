@@ -282,6 +282,7 @@ object StudyProgressStore {
             log.examLogs = log.examLogs.takeLast(40).toMutableList()
         }
         write(context, log)
+        PhaseStore.noteExamPeriod(context, subject)
         StudyWeekStore.noteExam(context)
     }
 
@@ -403,7 +404,7 @@ object StudyProgressStore {
         val bars = subjectBars(context)
         val unseen = bars.sumOf { it.unseen }
         val total = bars.sumOf { it.total }
-        if (total <= 0) return "인출할 주제가 없어요"
+        if (total <= 0) return "인출할 주제가 없습니다"
         if (unseen <= 0) return "현재 학습하지 않은 부분이 남아 있지 않습니다."
         val pct = unseen * 100 / total
         val head = "현재 학습하지 않은 부분이 ${pct}% 남아 있습니다."
@@ -597,7 +598,7 @@ object StudyProgressStore {
         val cover = "전 주제 인출 ${cov.done}/${cov.total}  ·  남은 횟수 ${cov.remaining}회" +
             if (cov.weak > 0) "  ·  약점(목표 10회) ${cov.weak}개" else ""
         val dateLine = if (!cov.hasDate) {
-            "2차 시험일을 정하면 남은 횟수를 날짜에 나눠 드려요"
+            "2차 시험일을 정하면 남은 횟수를 날짜에 나눠 드립니다"
         } else {
             "2차까지 ${cov.days}일  ·  하루 권장 약 ${cov.perDay}회"
         }

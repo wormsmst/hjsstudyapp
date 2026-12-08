@@ -76,7 +76,7 @@ fun reflowBody(text: String): String = normalizeNewlines(text)
 
 /** 직접 고친 본문과 추출 본문 모두 입력한 줄바꿈을 그대로 보여 준다. */
 fun displayStudyBody(raw: String, keepTypedBreaks: Boolean): String {
-    val text = raw.ifBlank { "본문 내용이 없어요" }
+    val text = raw.ifBlank { "본문 내용이 없습니다" }
     return normalizeNewlines(text)
 }
 
@@ -481,7 +481,7 @@ fun fadePromptBody(roots: List<OutlineNode>): String {
     }
     roots.forEach(::walk)
     return chunks.joinToString("\n\n").ifBlank {
-        "이 장에는 목차 아래 문장이 거의 없어요. 열린 목차와 대조하세요."
+        "이 장에는 목차 아래 문장이 거의 없습니다. 열린 목차와 대조하세요."
     }
 }
 
@@ -653,7 +653,7 @@ fun getWidgetBodyText(card: Card): String {
         else -> ""
     }
     val body = displayStudyBody(
-        card.back.ifBlank { card.front.ifBlank { "본문 내용이 없어요" } },
+        card.back.ifBlank { card.front.ifBlank { "본문 내용이 없습니다" } },
         keepTypedBreaks = false
     )
     return listOf(mnemonicLine, body)

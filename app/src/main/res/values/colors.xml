@@ -25,6 +25,15 @@
     <color name="tile_today">@color/bg_card</color>
     <color name="tile_recall">@color/bg_card</color>
     <color name="text_on_tile">@color/text_main</color>
+    <color name="badge_text">#FFFFFF</color>
+    <color name="recommend_badge_text">#5A3E08</color>
+    <color name="recommend_badge_bg">#FFE9A8</color>
+    <color name="quest_chip_text">#3A3D42</color>
+    <!-- 밝은 테마와 어두운 테마에서 모두 쓰는 회색 반투명 층. -->
+    <color name="overlay_weak">#14808080</color>
+    <color name="overlay_line">#22808080</color>
+    <color name="overlay_btn">#33808080</color>
+    <color name="overlay_stroke">#3A808080</color>
     <color name="quest_cal_done">#C8E6C9</color>
     <color name="quest_cal_recall">#FFE0B2</color>
     <color name="btn_prev">@color/text_on_header_muted</color>
